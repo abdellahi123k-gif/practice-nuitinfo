@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>T-10 · Identité visuelle de Pli : proposition à valider</title>
+<!--
+  Maquette de proposition (T-10). Ce fichier n'est PAS le composant : il ne charge pas pli.js.
+  Les dessins reprennent le repère du SVG actuel (viewBox 0 -12 80 132 : page 16..64 × 22..88)
+  pour que l'implémentation garde les classes, les épaules, les hanches et les postures CSS.
+-->
+<style>
+  :root{ --hand:"Segoe Print","Bradley Hand","Noteworthy","Comic Neue",cursive; --ink:#262626; --paper:#FBFAF7; --paper2:#EFEDE7; --pencil:#8E8C85; --light:#DAD8D1; }
+  *{box-sizing:border-box}
+  body{margin:0;background:#F3F2EE;color:#222;font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+  main{width:1360px;margin:0 auto;padding:28px 36px 48px}
+  h1{font:600 26px/1.2 Georgia,serif;margin:0 0 4px}
+  .sub{color:#555;margin:0 0 22px}
+  h2{font:600 19px/1.3 Georgia,serif;margin:0 0 4px}
+  h2 small{font:13px "Segoe UI",sans-serif;color:#666;margin-left:8px}
+  .card{background:#fff;border:1px solid #E2E0DA;border-radius:10px;padding:18px 20px;margin:0 0 18px}
+  .row{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap}
+  .cell{text-align:center;font-size:12.5px;color:#555}
+  .cell b{display:block;color:#222;font-size:13px}
+  .note{font-size:13px;color:#555;margin:8px 0 0}
+  .tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:9px;background:#EEE;color:#444;margin-left:6px}
+  .tag.rec{background:#E7F3EC;color:#1E5B3A}
+  .tag.no{background:#F6E9E6;color:#7A2E22}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  img.cap{max-width:100%;border:1px solid #ddd;border-radius:6px}
+  ul.feat{margin:6px 0 0;padding-left:18px;font-size:13.5px}
+  ul.feat li{margin:2px 0}
+
+  /* ---------- Feuille papier proposée (menu) ---------- */
+  .sheet-wrap{filter:drop-shadow(0 2px 2px rgba(0,0,0,.10)) drop-shadow(0 6px 14px rgba(0,0,0,.06));position:relative;width:300px}
+  .sheet{position:relative;width:300px;padding:14px 18px 14px 26px;color:var(--ink);
+    background:
+      linear-gradient(90deg,transparent 15px,rgba(0,0,0,.10) 15px,rgba(0,0,0,.10) 16px,transparent 16px),
+      repeating-linear-gradient(transparent 0 25px,rgba(0,0,0,.045) 25px 26px),
+      radial-gradient(ellipse at 40% 35%,#FDFCFA,#F4F2EC 95%);}
+  .sheet .dog{position:absolute;top:0;right:0;width:22px;height:22px;background:linear-gradient(225deg,transparent 50%,#E6E4DE 50%,#F1EFEA 100%);}
+  .sheet .dog::after{content:"";position:absolute;inset:0;background:linear-gradient(225deg,transparent calc(50% - .7px),var(--ink) calc(50% - .7px),var(--ink) calc(50% + .3px),transparent calc(50% + .3px))}
+  .sheet-wrap .hat{position:absolute;left:8px;top:-21px;width:46px;z-index:2}.sheet-wrap.rtl .hat{left:auto;right:8px}
+  .s-head{display:flex;align-items:center;gap:8px;margin:0 0 6px}
+  .s-head .eyes{width:30px;height:15px}
+  .hand{font-family:var(--hand)}
+  .s-name{font-size:17px;flex:1}
+  .s-btn{all:unset;font-family:var(--hand);position:relative;display:inline-grid;place-items:center;min-width:40px;padding:0 8px;height:40px;cursor:pointer;font-size:13px;color:var(--ink)}
+  .s-btn svg{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);overflow:visible}
+  .s-msg{font:15.5px/1.5 Georgia,"Iowan Old Style","Times New Roman",serif;margin:2px 0 10px}
+  .s-acts{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+  .h-act{all:unset;font-family:var(--hand);position:relative;cursor:pointer;font-size:15px;padding:8px 14px;min-height:24px;color:var(--ink)}
+  .h-act svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+  .h-act svg path{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;vector-effect:non-scaling-stroke}
+  .h-act.sec{padding:8px 2px;text-decoration:underline wavy rgba(0,0,0,.45) 1px;text-underline-offset:6px}
+  .h-act.focus{outline:2px dashed var(--ink);outline-offset:3px;border-radius:4px}
+  .s-why{display:block;margin-top:8px;font-size:13px;color:#555;text-decoration:underline dotted rgba(0,0,0,.4);text-underline-offset:4px}
+  .s-list{list-style:none;margin:4px 0 6px;padding:0}
+  .s-list li{font-size:15.5px;padding:6px 4px 6px 24px;position:relative;white-space:nowrap}.s-list li.focus{outline:2px dashed var(--ink);outline-offset:1px;border-radius:4px}
+  .s-list li::before{content:"";position:absolute;left:0;top:17px;width:14px;height:2px;background:var(--ink);border-radius:2px;transform:rotate(-3deg)}
+  .s-list li::after{content:"";position:absolute;left:9px;top:13px;width:6px;height:6px;border-top:2px solid var(--ink);border-right:2px solid var(--ink);transform:rotate(45deg)}
+  .s-list .dg{font-size:12px;color:#666;margin-left:6px;white-space:nowrap}
+  .s-sep{height:8px;margin:2px 0 6px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 8'%3E%3Cpath d='M2 5 C60 2 120 6 180 3 S240 5 258 4' fill='none' stroke='%23888' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center/100% 100%}
+  .s-foot{display:flex;gap:18px;font-size:14px;white-space:nowrap}
+  .ar{direction:rtl;font-family:"Sakkal Majalla","Arabic Typesetting","Segoe UI",sans-serif}
+  .ar .s-msg{font:19px/1.55 "Sakkal Majalla","Simplified Arabic","Times New Roman",serif}
+  .ar .h-act,.ar .s-btn{font-family:"Sakkal Majalla","Arabic Typesetting","Segoe UI",sans-serif;font-size:19px}
+  .ar.sheet{padding:14px 26px 14px 18px;background:
+      linear-gradient(270deg,transparent 15px,rgba(0,0,0,.10) 15px,rgba(0,0,0,.10) 16px,transparent 16px),
+      repeating-linear-gradient(transparent 0 25px,rgba(0,0,0,.045) 25px 26px),
+      radial-gradient(ellipse at 60% 35%,#FDFCFA,#F4F2EC 95%)}
+  .ar .dog{right:auto;left:0;transform:scaleX(-1)}
+
+  /* ---------- Maquettes de page (vidéo) ---------- */
+  .page{position:relative;width:100%;aspect-ratio:16/10;background:#FBFBFA;border:1px solid #DDD;border-radius:6px;overflow:hidden}
+  .page .bar{position:absolute;left:0;right:0;top:0;height:7%;background:#E9E8E4}
+  .page .t{position:absolute;height:2.2%;background:#D5D3CC;border-radius:2px}
+  .page .h{position:absolute;height:4%;background:#BDBBB4;border-radius:2px}
+  .page .fld{position:absolute;height:6%;border:1.5px solid #CFCDC6;border-radius:3px;background:#fff}
+  .vid{position:absolute;background:#0B0E10;border-radius:6px;box-shadow:0 0 0 1.5px #3E464D,0 0 14px rgba(111,243,232,.25)}
+  .vid::before{content:"";position:absolute;top:0;right:0;width:9%;aspect-ratio:1;background:linear-gradient(225deg,#F3F2EE 50%,#2C3338 50%);border-top-right-radius:6px}
+  .vid .pic{position:absolute;inset:8% 6% 24% 6%;background:linear-gradient(135deg,#17323A,#0E1A1F 60%);border-radius:3px}
+  .vid .pic::after{content:"";position:absolute;left:44%;top:34%;border:solid transparent;border-width:9px 0 9px 15px;border-left-color:#6FF3E8}
+  .vid .sub{position:absolute;left:18%;right:18%;bottom:27%;height:7%;background:rgba(0,0,0,.55);border-radius:2px}
+  .vid .prog{position:absolute;left:6%;right:6%;bottom:12%;height:3%;background:rgba(111,243,232,.22);border-radius:3px}
+  .vid .prog::after{content:"";position:absolute;left:0;top:0;bottom:0;width:38%;background:#6FF3E8;border-radius:3px}
+  .lbl{position:absolute;white-space:nowrap;font-size:11px;color:#333;background:rgba(255,255,255,.85);padding:1px 5px;border-radius:4px}
+
+  table{border-collapse:collapse;width:100%;font-size:13.5px}
+  th,td{border-bottom:1px solid #E6E4DE;padding:7px 8px;text-align:left;vertical-align:top}
+  th{background:#F6F5F1;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1>Pli : identité visuelle, proposition T-10 <span class="tag">ATTENTE VALIDATION</span></h1>
+  <p class="sub">Maquette seulement : le composant <code>pli.js</code> n'est pas modifié. Mode papier par défaut ; mode numérique seulement pour un vrai besoin numérique (vidéo, démonstration interactive).</p>
+
+  <!-- 0. Aujourd'hui -->
+  <div class="card">
+    <h2>0. Aujourd'hui (v0.11.0) <small>ce qui sert de point de départ</small></h2>
+    <div class="grid3" style="margin-top:10px;align-items:start">
+      <div><img class="cap" src="../../pli-etats.png" alt="Planche des 8 états actuels de Pli"><p class="note">Papier beige en dégradé, contour épais et uniforme (effet autocollant), bras et jambes en tiges droites, mains en boules, chapeau large (≈ 45 % du corps), accents vert sarcelle.</p></div>
+      <div><img class="cap" src="t10-actuel-menu.png" alt="Menu papier actuel"><p class="note">Menu actuel : feuille beige, mais boutons modernes arrondis, liens et anneau de focus vert sarcelle.</p></div>
+      <div><img class="cap" src="t10-actuel-conseil.png" alt="Conseil papier actuel"><p class="note">Conseil actuel : même langage d'interface « tableau de bord » sur fond papier.</p></div>
+    </div>
+  </div>
+
+  <!-- 1. Mode papier : les 6 états -->
+  <div class="card">
+    <h2>1. Mode papier : les six états <small>monochrome : blanc naturel, encre noire et grise, ombres légères</small></h2>
+    <div class="row" id="paper-states" style="margin-top:10px"></div>
+    <p class="note">Mêmes états, même repère et mêmes classes que la version actuelle : seules les formes et les couleurs changent. Le point vert du signal devient une <b>tache d'encre</b> ; l'étincelle à quatre branches du « content » devient <b>trois traits de joie</b> (aucune forme d'étoile).</p>
+  </div>
+
+  <!-- 2. Lisibilité selon la taille -->
+  <div class="card">
+    <h2>2. Reconnaissable à toutes les tailles <small>silhouette : coin corné + chapeau plié + deux yeux</small></h2>
+    <div class="row" id="paper-sizes" style="margin-top:10px"></div>
+  </div>
+
+  <!-- 3. Menus papier -->
+  <div class="card">
+    <h2>3. Feuille papier : conseil et menu <small>choix écrits à la main (fusion avec T-04)</small></h2>
+    <div class="row" style="margin-top:34px;gap:34px;align-items:flex-start">
+      <div>
+        <div class="sheet-wrap"><svg class="hat" viewBox="4 -6 56 32" aria-hidden="true"></svg><div class="sheet" data-deckle>
+          <div class="dog"></div>
+          <div class="s-head"><svg class="eyes" viewBox="22 38 36 18" aria-hidden="true"></svg><span class="s-name hand">Pli</span>
+            <button class="s-btn hand" aria-label="Chut">chut<svg viewBox="0 0 40 30" preserveAspectRatio="none"><path d="M3 16 C2 3 37 1 38.5 14 C40 27 6 30 3 18" fill="none" stroke="#262626" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg></button>
+            <button class="s-btn" aria-label="Fermer"><svg viewBox="0 0 30 30"><path d="M10 9 L21 21 M21 9 C17 13 14 16 9.5 21" fill="none" stroke="#262626" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+          <p class="s-msg">Il manque le « @ » dans cette adresse e-mail.</p>
+          <div class="s-acts">
+            <button class="h-act hand"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M7 7 C30 3 70 4 94 6 C98 13 98 28 93 34 C68 38 30 37 7 35 C2 27 2 14 9 5"/></svg>Corriger l'adresse</button>
+            <button class="h-act sec hand">Pas utile</button>
+          </div>
+          <span class="s-why hand">Pourquoi je dis ça ?</span>
+        </div></div>
+        <p class="note" style="width:300px">Conseil (erreur). Action principale <b>entourée au crayon</b>, secondaire <b>soulignée</b>. Message en serif lisible ; seules les étiquettes courtes sont manuscrites.</p>
+      </div>
+      <div>
+        <div class="sheet-wrap"><svg class="hat" viewBox="4 -6 56 32" aria-hidden="true"></svg><div class="sheet" data-deckle>
+          <div class="dog"></div>
+          <div class="s-head"><svg class="eyes" viewBox="22 38 36 18" aria-hidden="true"></svg><span class="s-name hand">Pli</span>
+            <button class="s-btn" aria-label="Fermer"><svg viewBox="0 0 30 30"><path d="M10 9 L21 21 M21 9 C17 13 14 16 9.5 21" fill="none" stroke="#262626" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+          <p class="s-msg" style="margin-bottom:4px">Que puis-je faire pour vous ?</p>
+          <ul class="s-list hand">
+            <li>Aide-moi à écrire un e-mail</li>
+            <li class="focus">Voir le tutoriel<span class="dg">▭ numérique</span></li>
+            <li>En savoir plus sur le projet</li>
+          </ul>
+          <div class="s-sep"></div>
+          <div class="s-foot hand"><span>Moins souvent</span><span>Chut</span></div>
+        </div></div>
+        <p class="note" style="width:300px">Menu (clic sur Pli) : aucune transformation. Le seul choix numérique est marqué « ▭ numérique ». Focus clavier : <b>pointillé d'encre 2 px</b> (plus de vert).</p>
+      </div>
+      <div>
+        <div class="sheet-wrap rtl"><svg class="hat" viewBox="4 -6 56 32" aria-hidden="true"></svg><div class="sheet ar" data-deckle dir="rtl">
+          <div class="dog"></div>
+          <div class="s-head"><svg class="eyes" viewBox="22 38 36 18" aria-hidden="true"></svg><span class="s-name">بلي</span>
+            <button class="s-btn" aria-label="إغلاق"><svg viewBox="0 0 30 30"><path d="M10 9 L21 21 M21 9 C17 13 14 16 9.5 21" fill="none" stroke="#262626" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+          <p class="s-msg">ينقص الرمز « @ » في عنوان البريد هذا.</p>
+          <div class="s-acts">
+            <button class="h-act"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M7 7 C30 3 70 4 94 6 C98 13 98 28 93 34 C68 38 30 37 7 35 C2 27 2 14 9 5"/></svg>تصحيح العنوان</button>
+            <button class="h-act sec">غير مفيد</button>
+          </div>
+        </div></div>
+        <p class="note" style="width:300px">Arabe (RTL) : il n'existe pas de police manuscrite arabe partout ; repli sur Sakkal Majalla (Windows), puis la police système. Limite connue.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Mode numérique -->
+  <div class="card">
+    <h2>4. Mode numérique : le même Pli devenu petit appareil noir <small>taille de Pli (68 × 112 px), yeux cyan, circuits fins</small></h2>
+    <div class="row" id="digital-states" style="margin-top:10px;padding:14px 18px;background:#ECEBE7;border-radius:8px"></div>
+    <p class="note">Mêmes coin corné, chapeau, yeux, mains rondes, jambes et pieds : seule la matière change (papier → coque noire). La lumière cyan n'existe qu'en mode numérique.</p>
+  </div>
+
+  <!-- 5. Même identité -->
+  <div class="card">
+    <h2>5. Une seule identité, deux matières</h2>
+    <div class="row" style="margin-top:8px;gap:30px;align-items:center">
+      <div id="pair" class="row" style="gap:26px;padding:10px 26px;background:linear-gradient(90deg,#fff 50%,#E9E8E4 50%);border-radius:8px"></div>
+      <ul class="feat" style="max-width:520px">
+        <li><b>Coin corné</b> : papier plié / biseau de la coque, liseré cyan.</li>
+        <li><b>Chapeau plié</b> : papier journal gris / même pliage en matière noire.</li>
+        <li><b>Deux yeux ovales avec reflet</b> : encre noire / lumière cyan. Pas de bouche.</li>
+        <li><b>Mains rondes sans doigts</b> (règle CLAUDE.md) ; bras en bandes <b>pliées au coude</b>.</li>
+        <li><b>Jambes</b> un peu plus larges, genou marqué par un pli ; <b>pieds en chaussons de papier</b>.</li>
+        <li>Proportions : chapeau ≈ 35 % du corps (au lieu de 45 %), membres de même épaisseur que les mains.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 6. Vidéo : conflit à trancher -->
+  <div class="card">
+    <h2>6. Où passe la vidéo ? <small>conflit entre ce brief (« petit appareil ») et T-07 (grand écran libre)</small></h2>
+    <div class="grid3" style="margin-top:10px">
+      <div>
+        <div class="page" id="optA"></div>
+        <p class="note"><b>A. Petit appareil + panneau vidéo compact</b> <span class="tag rec">recommandé</span><br>Pli devient l'appareil (sa taille) et présente, main ouverte, un panneau vidéo compact (≤ 30 % de la largeur, 16:9) posé dans une zone vide. Réutilise <code>freeRect()</code>, les cailloux et l'allumage vertical de T-07.</p>
+      </div>
+      <div>
+        <div class="page" id="optB"></div>
+        <p class="note"><b>B. Appareil agrandi, vidéo dedans</b> <span class="tag">possible</span><br>L'appareil grandit à ≈ 2,5 × Pli et la vidéo joue dans son écran. Plus littéral, mais la vidéo 16:9 dans une page verticale reste petite (≈ 150 px de large).</p>
+      </div>
+      <div>
+        <div class="page" id="optC"></div>
+        <p class="note"><b>C. Actuel v0.11 : grand écran libre</b> <span class="tag no">contredit ce brief</span><br>L'écran prend jusqu'à 40 % de la largeur, avec chapeau et pieds. Contraire à « pas un grand écran qui remplit la page ».</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Différences -->
+  <div class="card">
+    <h2>7. Différences avec la version actuelle</h2>
+    <table style="margin-top:8px">
+      <tr><th style="width:16%">Élément</th><th style="width:38%">Aujourd'hui</th><th>Proposé</th></tr>
+      <tr><td>Papier</td><td>Beige <code>#EADFC8</code> en dégradé, contour sombre épais et uniforme</td><td>Blanc naturel <code>#FBFAF7</code>, bords légèrement irréguliers, trait d'encre plus épais du côté de l'ombre (droite, bas), grain gris</td></tr>
+      <tr><td>Yeux</td><td>Ovales sombres</td><td>Mêmes ovales, même place, plus un petit reflet blanc ; sourcils seulement dans « inquiet »</td></tr>
+      <tr><td>Bras, mains</td><td>Tiges droites, boules au bout</td><td>Bandes de papier pliées au coude ; mains rondes sans doigts (moufles), même trait que le corps ; épaules à y = 48 pour que la main atteigne le chapeau</td></tr>
+      <tr><td>Jambes, pieds</td><td>Tiges fines, demi-dômes</td><td>Bandes plus larges, pli au genou, chaussons de papier tournés vers l'extérieur</td></tr>
+      <tr><td>Chapeau</td><td>≈ 45 % du corps, bandeau aussi large que la page</td><td>≈ 35 %, posé sur le haut de la page, lignes d'impression grises</td></tr>
+      <tr><td>Accents</td><td>Vert sarcelle : point, étincelle, liens, bouton principal, focus</td><td>Aucun en mode papier : tache d'encre, traits de joie, soulignés au crayon, focus en pointillé d'encre (contraste ≥ 12:1)</td></tr>
+      <tr><td>Menu</td><td>Boutons arrondis modernes</td><td>Choix écrits à la main, entourés ou soulignés ; police système manuscrite (Segoe Print, Bradley Hand, Noteworthy, cursive)</td></tr>
+      <tr><td>Numérique</td><td>Plaque sombre puis grand écran libre (jusqu'à 40 %)</td><td>Pli devient un petit appareil noir de sa taille ; la vidéo dans un panneau compact (option A)</td></tr>
+      <tr><td>Inchangé</td><td colspan="2">Six états et postures, classes <code>pli-*</code>, repère du SVG, marche, gestes, cailloux (5,2 s, à la demande), règles 1 à 10, variables CSS pour adapter le thème de l'application.</td></tr>
+    </table>
+  </div>
+</main>
+
+<!-- Dégradés partagés -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="pp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFD"/><stop offset=".55" stop-color="#FBFAF7"/><stop offset="1" stop-color="#ECEAE4"/></linearGradient>
+    <linearGradient id="dg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A3036"/><stop offset=".5" stop-color="#16191C"/><stop offset="1" stop-color="#0A0C0E"/></linearGradient>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="4" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .2  0 0 0 0 .2  .16 0 0 0 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+  </defs>
+</svg>
+
+<script>
+/* Générateur de la maquette : un même dessin, deux matières. */
+var PAL = {
+  paper:   { body:'url(#pp)', line:'#262626', edge:'#1C1C1C', soft:'#9A9891', faint:'#DAD8D1', dog:'#E8E6E0', limbO:'#262626', limbI:'#FBFAF7', hand:'#FBFAF7', hat:'#F5F4F0', print:'#A9A7A0', eye:'#1C1C1C', glyph:'#262626', shadow:'rgba(0,0,0,.13)' },
+  digital: { body:'url(#dg)', line:'#5A636C', edge:'#000', soft:'rgba(111,243,232,.45)', faint:'rgba(111,243,232,.18)', dog:'#30373D', limbO:'#5A636C', limbI:'#15181B', hand:'#15181B', hat:'#16191C', print:'rgba(111,243,232,.45)', eye:'#6FF3E8', glyph:'#6FF3E8', shadow:'rgba(111,243,232,.16)' }
+};
+var POSE = {
+  idle:    { R:0, L:0 },
+  notice:  { R:0, L:167, hat:'translate(0 -2.5) rotate(-4 31 21)', gaze:[-1,-1.4], dot:1 },
+  talk:    { R:-50, L:0, gaze:[1.7,-.4] },
+  concern: { R:166, L:167, eyes:'concern', crinkle:1, hat:'translate(-2 2.5) rotate(-5 31 21)' },
+  happy:   { R:-22, L:167, eyes:'happy', hat:'translate(-1 -3) rotate(-7 31 21)', joy:1, jump:-3 },
+  sleep:   { R:63, L:-62, eyes:'closed', hat:'translate(1.5 16) rotate(6 31 21)', lean:-5, cross:1 },
+  display: { R:-50, L:0, gaze:[0,-5], play:1 }
+};
+var BODY = 'M16.5 22.6 C24 21.8 40 22.4 50 22 L64 36 C64.4 50 63.6 72 64.2 88.2 C48 88.9 30 87.6 16.2 88.4 C15.6 70 16.8 40 16.5 22.6 Z';
+function eyes(p, c, kind){
+  var g = p.gaze || [0,0], t = 'translate(' + g[0] + ' ' + g[1] + ')';
+  if (kind === 'happy') return '<g fill="none" stroke="' + c.eye + '" stroke-width="2.3" stroke-linecap="round"' + (c===PAL.digital?' filter="url(#glow)"':'') + '><path d="M27.5 48.5 q4.5 -7 9 0"/><path d="M43.5 48.5 q4.5 -7 9 0"/></g>';
+  if (kind === 'closed') return '<g fill="none" stroke="' + c.eye + '" stroke-width="1.8" stroke-linecap="round"><path d="M28 49 q4 2.6 8 0"/><path d="M44 49 q4 2.6 8 0"/></g>';
+  var rx = kind==='concern'?3.7:4.3, ry = kind==='concern'?4.5:5.7, cy = kind==='concern'?48:46.5;
+  var s = '<g transform="' + t + '"' + (c===PAL.digital?' filter="url(#glow)"':'') + '><ellipse cx="32" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="' + c.eye + '"/><ellipse cx="48" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="' + c.eye + '"/></g>' +
+          '<g transform="' + t + '" fill="#fff"><circle cx="33.5" cy="' + (cy-2.3) + '" r="1.35"/><circle cx="49.5" cy="' + (cy-2.3) + '" r="1.35"/></g>';
+  if (kind === 'concern') s += '<g stroke="' + c.line + '" stroke-width="1.6" stroke-linecap="round"><path d="M26 41 l8.5 -2.8"/><path d="M54 41 l-8.5 -2.8"/></g>';
+  return s;
+}
+function hat(c, tf){
+  return '<g transform="' + (tf||'') + '"><path d="M14 19.5 L31.5 -1 L49 19.5 Z" fill="' + c.hat + '" stroke="' + c.line + '" stroke-width="1.3" stroke-linejoin="round"/>' +
+    '<path d="M24 7 h5 M31 7 h4 M21.5 11.5 h8 M31.5 11.5 h7" stroke="' + c.print + '" stroke-width="1" stroke-linecap="round"/>' +
+    '<path d="M11 17.5 C24 16.9 38 17.1 51 17.4 L51.2 24.8 C38 25.2 24 25 10.8 24.9 Z" fill="' + c.hat + '" stroke="' + c.line + '" stroke-width="1.3" stroke-linejoin="round"/>' +
+    (c===PAL.digital ? '<path d="M12.5 18.7 H49.5" stroke="#6FF3E8" stroke-width=".55" opacity=".8"/>' : '<path d="M12.5 21.2 H49.5" stroke="' + c.faint + '" stroke-width=".8"/>') +
+    '<path d="M26 24.8 L31.5 18.3 L37 24.8" fill="none" stroke="' + c.line + '" stroke-width="1" stroke-linejoin="round"/></g>';
+}
+function strip(d, c, w){ w = w || [7.2, 4.6]; return '<path d="' + d + '" fill="none" stroke="' + c.limbO + '" stroke-width="' + w[0] + '" stroke-linecap="round" stroke-linejoin="round"/><path d="' + d + '" fill="none" stroke="' + c.limbI + '" stroke-width="' + w[1] + '" stroke-linecap="round" stroke-linejoin="round"/>'; }
+function arm(side, rot, c){
+  var L = side==='L';
+  var d = L ? 'M16.4 48 L10.6 60 L8 72' : 'M63.6 48 L69.4 60 L72 72';
+  var cr = L ? 'M8.4 58.9 L12.9 61' : 'M71.6 58.9 L67.1 61';
+  var hx = L ? 8 : 72, sx = L ? 16.4 : 63.6;
+  var joint = c===PAL.digital ? '<circle cx="' + (L?10.6:69.4) + '" cy="60" r=".85" fill="#6FF3E8"/>' : '<path d="' + cr + '" stroke="' + c.line + '" stroke-width=".9" stroke-linecap="round"/>';
+  return '<g transform="rotate(' + rot + ' ' + sx + ' 48)">' + strip(d, c) + joint +
+    '<circle cx="' + hx + '" cy="72" r="5" fill="' + c.hand + '" stroke="' + c.line + '" stroke-width="1.4"/>' +
+    '</g>';
+}
+function legs(p, c){
+  var a = p.cross ? 'M33 87.5 L38.5 97.5 L45 107' : 'M33 87.5 L32.6 97.5 L32 107';
+  var b = p.cross ? 'M47 87.5 L41.5 97.5 L35 107' : 'M47 87.5 L47.4 97.5 L48 107';
+  var fa = p.cross ? 'M57.5 113.6 C57.5 110 54.5 108.2 50.5 108 L44.5 107.6 C42.4 107.6 41.6 109.6 41.6 113.6 Z' : 'M22.5 113.6 C22.5 110 25.5 108.2 29.5 108 L35.5 107.6 C37.6 107.6 38.4 109.6 38.4 113.6 Z';
+  var fb = p.cross ? 'M22.5 113.6 C22.5 110 25.5 108.2 29.5 108 L35.5 107.6 C37.6 107.6 38.4 109.6 38.4 113.6 Z' : 'M57.5 113.6 C57.5 110 54.5 108.2 50.5 108 L44.5 107.6 C42.4 107.6 41.6 109.6 41.6 113.6 Z';
+  var knee = c===PAL.digital ? '' : '<path d="M30.4 97.6 L34.8 97.4 M45.2 97.4 L49.6 97.6" stroke="' + c.line + '" stroke-width=".8" stroke-linecap="round"/>';
+  var sole = c===PAL.digital ? '<path d="M24 113.6 H37.4 M42.6 113.6 H56" stroke="#6FF3E8" stroke-width=".6" opacity=".7"/>' : '<path d="M30.4 108.2 L31.6 113.4 M49.6 108.2 L48.4 113.4" stroke="' + c.line + '" stroke-width=".7" opacity=".55"/>';
+  return strip(a, c, [8, 5.4]) + strip(b, c, [8, 5.4]) + (p.cross ? '' : knee) +
+    '<path d="' + fa + '" fill="' + c.hand + '" stroke="' + c.line + '" stroke-width="1.3" stroke-linejoin="round"/>' +
+    '<path d="' + fb + '" fill="' + c.hand + '" stroke="' + c.line + '" stroke-width="1.3" stroke-linejoin="round"/>' + sole;
+}
+function body(p, c){
+  var dig = c===PAL.digital, s = '<path d="' + BODY + '" fill="' + c.body + '" stroke="' + c.line + '" stroke-width="1.3" stroke-linejoin="round"/>';
+  if (!dig) s += '<path d="' + BODY + '" fill="#000" filter="url(#grain)" opacity=".9"/>';
+  if (dig) {
+    s += '<path d="M20.5 26.5 H48.6 L59.6 37.5 V84.2 H20.5 Z" fill="#06090B" stroke="#1E262C" stroke-width=".6"/>';
+    s += '<g fill="none" stroke="rgba(111,243,232,.42)" stroke-width=".45"><path d="M22.5 81 H30 L33 78 H38"/><path d="M57.5 72 H52.5 L49.5 69 V62"/><path d="M22.5 58 H26.5 L28.5 56 V54"/><path d="M57.5 82 V77 L54.5 74"/><path d="M41 29 V32.5 L44 35.5 H47.5"/><path d="M22.5 66 H25 L27 68 H31"/></g>';
+    s += '<g fill="rgba(111,243,232,.75)"><circle cx="38" cy="78" r=".75"/><circle cx="49.5" cy="62" r=".75"/><circle cx="28.5" cy="54" r=".75"/><circle cx="54.5" cy="74" r=".75"/><circle cx="47.5" cy="35.5" r=".75"/><circle cx="31" cy="68" r=".75"/></g>';
+  } else {
+    s += '<path d="M17 61.5 H63" stroke="' + c.faint + '" stroke-width=".8"/>';
+    s += '<g fill="none" stroke="' + c.soft + '" stroke-width=".75" stroke-linecap="round"><path d="M23 68 q2 -1.2 4 0 t4 0 t4 0 t4 0 t4 0 t4 0 t4 0"/><path d="M23 74 q2 -1.2 4 0 t4 0 t4 0 t4 0 t4 0 t4 0"/><path d="M23 80 q2 -1.2 4 0 t4 0 t4 0 t4 0"/></g>';
+  }
+  /* trait plus épais du côté de l'ombre */
+  s += '<path d="M64 36 C64.4 50 63.6 72 64.2 88.2 C48 88.9 30 87.6 16.2 88.4" fill="none" stroke="' + c.edge + '" stroke-width="2.1" stroke-linecap="round"/>';
+  s += '<path d="M50.6 35.6 L64 36 L52.5 39.5 Z" fill="rgba(0,0,0,' + (dig?'.35':'.07') + ')"/>';
+  s += '<path d="M50 22 C50.4 27 50.2 31 50.6 35.6 C55 35.8 59 36 64 36 Z" fill="' + c.dog + '" stroke="' + c.line + '" stroke-width="1.2" stroke-linejoin="round"/>';
+  if (dig) s += '<path d="M50.6 23.2 L62.8 35.4" stroke="#6FF3E8" stroke-width=".55" opacity=".85"/>';
+  if (p.crinkle) s += '<path d="M64 40 L61.4 44 L64 48 L61.4 52 L64 56" fill="none" stroke="' + c.line + '" stroke-width="1" stroke-linejoin="round"/>';
+  s += eyes(p, c, p.eyes);
+  if (p.dot) s += '<circle cx="60" cy="12" r="2.3" fill="' + c.glyph + '"' + (dig?' filter="url(#glow)"':'') + '/><circle cx="23" cy="31" r="4" fill="none" stroke="' + c.glyph + '" stroke-width=".7" opacity=".35"/>';
+  if (p.play) s += '<path d="M37.5 60 L44 64 L37.5 68 Z" fill="#6FF3E8" filter="url(#glow)"/><path d="M24 75.5 H56" stroke="rgba(111,243,232,.25)" stroke-width="1.6" stroke-linecap="round"/><path d="M24 75.5 H38" stroke="#6FF3E8" stroke-width="1.6" stroke-linecap="round"/>';
+  return s;
+}
+function figure(state, mode, h){
+  var c = PAL[mode], p = POSE[state];
+  var tf = (p.lean ? 'rotate(' + p.lean + ' 40 114) ' : '') + (p.jump ? 'translate(0 ' + p.jump + ')' : '');
+  var joy = p.joy ? '<g stroke="' + c.glyph + '" stroke-width="1.5" stroke-linecap="round"' + (mode==='digital'?' filter="url(#glow)"':'') + '><path d="M57 12 l4.5 -4"/><path d="M60 19 l5.5 -.8"/><path d="M53.5 7.5 l1.2 -5"/></g>' : '';
+  var shadowRx = p.jump ? 19 : 23;
+  return '<svg viewBox="-16 -14 112 134" height="' + h + '" aria-hidden="true">' +
+    '<ellipse cx="40" cy="115.6" rx="' + shadowRx + '" ry="2.8" fill="' + c.shadow + '"/>' +
+    '<g transform="' + tf + '">' + legs(p, c) + body(p, c) + arm('L', p.L, c) + arm('R', p.R, c) + hat(c, p.hat) + joy + '</g></svg>';
+}
+var NAMES = { idle:'repos', notice:'signal', talk:'parole', concern:'inquiet', happy:'content', sleep:'veille', display:'lecture' };
+function cell(svg, title, sub){ return '<div class="cell">' + svg + '<b>' + title + '</b>' + (sub||'') + '</div>'; }
+
+document.getElementById('paper-states').innerHTML = ['idle','notice','talk','concern','happy','sleep'].map(function(s){ return cell(figure(s,'paper',170), NAMES[s], '<code>' + s + '</code>'); }).join('');
+document.getElementById('paper-sizes').innerHTML = [56, 84, 112, 168, 240].map(function(h){ return cell(figure('idle','paper',h*134/120), h + ' px', h===112?'(taille réelle)':''); }).join('');
+document.getElementById('digital-states').innerHTML = ['idle','notice','display','happy','concern'].map(function(s){ return cell(figure(s,'digital',170), NAMES[s], '<code>' + s + '</code>'); }).join('');
+document.getElementById('pair').innerHTML = figure('talk','paper',250) + figure('talk','digital',250);
+
+/* petits éléments de la feuille : chapeau et yeux, en papier */
+document.querySelectorAll('.sheet-wrap .hat').forEach(function(el){ el.innerHTML = hat(PAL.paper, ''); });
+document.querySelectorAll('.sheet .eyes').forEach(function(el){ el.innerHTML = eyes({}, PAL.paper, 'open'); });
+
+/* bord de papier légèrement irrégulier (graine fixe) et coin corné coupé */
+var seed = 7; function rnd(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+document.querySelectorAll('[data-deckle]').forEach(function(el){
+  var rtl = el.getAttribute('dir') === 'rtl', pts = [], n = 26, j = function(){ return (rnd() * 1.6).toFixed(2); };
+  for (var i = 0; i <= n; i++) { var x = i / n * 100; if (!rtl && x > 92) break; if (rtl && x < 8) continue; pts.push(x.toFixed(2) + '% ' + j() + 'px'); }
+  if (!rtl) { pts.push('calc(100% - 22px) 0px', '100% 22px'); } else { pts.unshift('0% 22px', '22px 0px'); }
+  var right = [], bottom = [], left = [];
+  for (i = 1; i <= 12; i++) right.push('calc(100% - ' + j() + 'px) ' + (i / 12 * 100).toFixed(2) + '%');
+  for (i = n; i >= 0; i--) bottom.push((i / n * 100).toFixed(2) + '% calc(100% - ' + j() + 'px)');
+  for (i = 11; i >= 1; i--) left.push(j() + 'px ' + (i / 12 * 100).toFixed(2) + '%');
+  var poly = rtl ? pts.concat(right, bottom, left) : pts.concat(right, bottom, left);
+  el.style.clipPath = 'polygon(' + poly.join(',') + ')';
+});
+
+/* maquettes de page pour la vidéo */
+function pageBase(el){
+  var s = '<div class="bar"></div><div class="h" style="left:6%;top:12%;width:34%"></div>';
+  for (var i = 0; i < 6; i++) s += '<div class="t" style="left:6%;top:' + (21 + i*5.2) + '%;width:' + (48 - (i%3)*6) + '%"></div>';
+  s += '<div class="fld" style="left:6%;top:56%;width:40%"></div><div class="fld" style="left:6%;top:66%;width:40%"></div>';
+  for (i = 0; i < 3; i++) s += '<div class="t" style="left:6%;top:' + (78 + i*5) + '%;width:' + (44 - i*8) + '%"></div>';
+  el.innerHTML = s;
+}
+function small(state, mode, h){ return figure(state, mode, h); }
+var A = document.getElementById('optA'), B = document.getElementById('optB'), C = document.getElementById('optC');
+[A,B,C].forEach(pageBase);
+A.insertAdjacentHTML('beforeend', '<div class="vid" style="left:64%;top:20%;width:28%;aspect-ratio:16/10"><div class="pic"></div><div class="sub"></div><div class="prog"></div></div>' +
+  '<div style="position:absolute;left:62%;bottom:2%">' + small('talk','digital',58) + '</div>' +
+  '<span class="lbl" style="right:2%;top:12%">panneau vidéo ≤ 30 %</span><span class="lbl" style="right:2%;bottom:5%">← Pli-appareil</span>');
+B.insertAdjacentHTML('beforeend', '<div style="position:absolute;left:62%;top:14%">' + small('display','digital',190) + '</div><span class="lbl" style="left:55%;top:8.5%">appareil ≈ 2,5 × Pli</span>');
+C.insertAdjacentHTML('beforeend', '<svg viewBox="4 -6 56 32" style="position:absolute;left:58%;top:12%;width:9%">' + hat(PAL.digital,'') + '</svg>' +
+  '<div class="vid" style="left:58%;top:20%;width:39%;aspect-ratio:4/3;border-radius:4px"><div class="pic"></div><div class="sub"></div><div class="prog"></div></div>' +
+  '<div style="position:absolute;left:73%;top:69.5%;width:9%;height:3%;background:#15181B;border-radius:8px 8px 0 0"></div>' +
+  '<span class="lbl" style="right:2%;top:1%">écran ≤ 40 %, chapeau, pieds</span>');
+</script>
+</body>
+</html>

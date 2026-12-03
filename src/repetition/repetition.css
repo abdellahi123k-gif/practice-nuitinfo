@@ -1,0 +1,31 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light;
+  font:
+    17px/1.5 system-ui,
+    'Segoe UI',
+    Roboto,
+    'Noto Sans',
+    sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 3px solid #2f6b3a;
+  outline-offset: 2px;
+}
+
+/* Pli prend les couleurs de l'application. « html » devant : le CSS de Pli est injecté après celui-ci. */
+html .pli-root {
+  --pli-accent: #2f6b3a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

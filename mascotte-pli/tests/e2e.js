@@ -1,0 +1,415 @@
+/* Tests de bout en bout de Pli sur la démo (Chrome sans tête).
+ * Lancer : npm install && npm test
+ * Variable facultative : CHROME_PATH=/chemin/vers/chrome (sinon Chrome fourni par puppeteer). */
+const path = require('path');
+const puppeteer = require('puppeteer');
+// ?morph=900 : la transformation papier ↔ écran est accélérée pour les tests généraux ; la partie « Signature » la teste à sa vraie durée
+const DEMO = 'file://' + path.resolve(__dirname, '../demo/index.html') + '?morph=900';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let failed = 0;
+function check(name, ok, info) { console.log((ok ? '✓ ' : '✗ ') + name + (ok ? '' : '  → ' + info)); if (!ok) failed++; }
+
+(async () => {
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
+  const p = await browser.newPage();
+  const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  await p.setViewport({ width: 1200, height: 800 });
+  await p.goto(DEMO); await wait(1800);
+  const state = () => p.evaluate(() => pli.state);
+  const bubble = () => p.$eval('.pli-bubble', (e) => (e.hidden ? '' : e.innerText));
+
+  check('présentation à la première visite', (await bubble()).includes('je suis Pli'), await bubble());
+  check('accueil : Pli soulève son chapeau pour saluer', (await state()) === 'welcome', await state());
+
+  await p.type('#name', 'Sara'); await p.type('#email', 'sara.exemple.fr');
+  await p.click('#f1 button[type=submit]'); await wait(2200);
+  check('erreur e-mail : Pli inquiet et explique le @', (await state()) === 'concern' && (await bubble()).includes('@'), await bubble());
+  check('le focus reste dans le formulaire (pas volé)', (await p.evaluate(() => document.activeElement.id)) === 'email', '');
+  await p.click('.pli-btn-primary');
+  check('l’action ramène au champ', (await p.evaluate(() => document.activeElement.id)) === 'email', '');
+
+  await p.click('#email', { clickCount: 3 }); await p.keyboard.type('sara@exemple.fr');
+  await p.click('#f1 button[type=submit]'); await wait(400);
+  for (let i = 0; i < 3; i++) await p.click('#submit');
+  await wait(2000);
+  check('clics répétés sur bouton inactif : explique ce qui manque', (await bubble()).includes('grisé'), await bubble());
+  await p.keyboard.press('Escape');
+  check('Échap ferme la bulle', (await bubble()) === '', await bubble());
+
+  await p.click('#terms'); await p.type('#password', 'abc');
+  await p.click('#submit'); await wait(2000);
+  check('1er échec mot de passe : Pli se tait', (await bubble()) === '', await bubble());
+  await p.click('#submit'); await wait(2000);
+  check('2e échec : Pli détaille ce qui manque', (await bubble()).includes('Deuxième essai'), await bubble());
+
+  await p.evaluate(() => [...document.querySelectorAll('.pli-link')].find((b) => b.textContent === 'Chut').click());
+  await p.click('input[value=session]'); await wait(1300);
+  check('« Chut » : Pli en veille', (await state()) === 'sleep', await state());
+  await p.click('#password', { clickCount: 3 }); await p.keyboard.type('abcd'); await p.click('#submit'); await wait(2000);
+  check('en veille : aucune bulle même en cas d’erreur', (await bubble()) === '', await bubble());
+  await p.click('.pli-launcher'); await wait(300);
+  check('réveil : annonce le conseil gardé', (await bubble()).includes('veille'), await bubble());
+
+  await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]); await wait(100);
+  check('mouvement réduit respecté', !(await p.evaluate(() => document.querySelector('.pli-root').classList.contains('pli-motion'))), '');
+
+  /* --- Nouveautés 0.2 : page neuve, mémoire vide --- */
+  const q = await browser.newPage(); q.on('pageerror', (e) => errors.push(e.message));
+  await q.setViewport({ width: 1200, height: 800 });
+  await q.goto(DEMO); await q.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await q.goto(DEMO); await wait(1800);
+  const qb = () => q.$eval('.pli-bubble', (e) => (e.hidden ? '' : e.innerText));
+  await q.evaluate(() => pli.close());
+  await q.type('#name', 'Sara'); await q.type('#email', 'sara.exemple.fr');
+  await q.click('#f1 button[type=submit]'); await wait(2200);
+  await q.keyboard.press('Escape');
+  check('Échap tapé dans un champ : la bulle se ferme, le curseur reste dans le champ',
+    (await qb()) === '' && (await q.evaluate(() => document.activeElement.id)) === 'email', await q.evaluate(() => document.activeElement.id));
+  await q.click('#f1 button[type=submit]'); await wait(2200);
+  check('le conseil revient après une seule fermeture', (await qb()).includes('@'), await qb());
+  await q.click('#email', { clickCount: 3 }); await q.keyboard.type('sara@exemple.fr'); await wait(200);
+  check('erreur corrigée : la bulle se replie toute seule', (await qb()) === '', await qb());
+  const st = await q.evaluate(() => pli.stats());
+  check('mesures : conseils dits, fermés et résolus comptés', st.said >= 2 && st.dismiss >= 1 && st.resolved >= 1, JSON.stringify(st));
+
+  const route = await q.evaluate(async () => {
+    pli.destroy();
+    const got = [];
+    window.pli = Pli.create({ intro: false, trackRoutes: true, routeContext: (l) => l.hash.slice(1) || 'accueil',
+      onEvent: (t, d) => { if (t === 'event' && d.type === 'route:change') got.push(d.type); } });
+    history.pushState({}, '', '#etape-2');
+    await new Promise((r) => setTimeout(r, 50));
+    const ctx = pli.context.context;
+    pli.destroy();
+    return { got: got.length, ctx, restored: /native code/.test(history.pushState.toString()) };
+  });
+  check('SPA : pushState émet route:change et change le contexte', route.got === 1 && route.ctx === 'etape-2', JSON.stringify(route));
+  check('destroy() rend history.pushState d’origine', route.restored, JSON.stringify(route));
+
+  /* --- Nouveautés 0.3 : forme et comportement --- */
+  const r = await browser.newPage(); r.on('pageerror', (e) => errors.push(e.message));
+  // recouvrement de la bulle avec du texte ou des contrôles, mesuré dans la page (même règle que obstacles() dans pli.js)
+  await r.evaluateOnNewDocument(() => {
+    window.textOverlap = function (bub) {
+      const b = bub.getBoundingClientRect(); let n = 0;
+      document.body.querySelectorAll('*').forEach((el) => {
+        if (el.closest('.pli-root') || /^(SCRIPT|STYLE|NOSCRIPT)$/.test(el.tagName)) return;
+        let t = false; for (let c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && c.nodeValue.trim()) t = true;
+        if (!t && !/^(IMG|VIDEO|INPUT|SELECT|TEXTAREA|BUTTON)$/.test(el.tagName)) return;
+        const q = el.getBoundingClientRect();
+        if (q.width > 0 && q.height > 0 && b.left < q.right + 6 && b.right > q.left - 6 && b.top < q.bottom + 6 && b.bottom > q.top - 6) n++;
+      });
+      return n;
+    };
+  });
+  await r.setViewport({ width: 1200, height: 800 });
+  await r.goto(DEMO); await r.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('pli-mascotte', JSON.stringify({ introduced: true })); });
+  await r.goto(DEMO); await wait(600);
+  const rb = () => r.$eval('.pli-bubble', (e) => (e.hidden ? '' : e.innerText));
+  const rstate = () => r.$eval('.pli-root', (e) => e.dataset.state);
+  const gaze = () => r.$eval('.pli-root', (e) => [parseFloat(e.style.getPropertyValue('--pli-gx')), parseFloat(e.style.getPropertyValue('--pli-gy'))]);
+
+  // Forme : regard vers le champ, coin corné sur le champ, yeux baissés pendant la frappe
+  await r.type('#name', 'Sara');
+  check('pendant la frappe, Pli baisse les yeux', await r.$eval('.pli-root', (e) => e.dataset.typing === '1'), '');
+  await r.type('#email', 'sara.exemple.fr'); await r.click('#f1 button[type=submit]'); await wait(2200);
+  await wait(1000);   // le temps d'arriver
+  const [, gy] = await gaze();
+  const under = await r.evaluate(() => { const p = document.querySelector('.pli-launcher').getBoundingClientRect(), f = document.getElementById('email').getBoundingClientRect(); return { c: p.left + p.width / 2, l: f.left, r: f.right }; });
+  check('Pli a marché jusque sous le champ e-mail', under.c >= under.l && under.c <= under.r && (await r.evaluate(() => pli.stats().walk)) >= 1, JSON.stringify(under));
+  check('arrivé, il lève les yeux vers le champ', gy < -1, String(gy));
+  const m = await r.evaluate(() => { const k = document.querySelector('.pli-mark').getBoundingClientRect(), f = document.getElementById('email').getBoundingClientRect(); return { hidden: document.querySelector('.pli-mark').hidden, dx: Math.abs(k.right - f.right), dy: Math.abs(k.top - f.top) }; });
+  check('Pli corne le champ concerné (coin replié en haut du champ)', !m.hidden && m.dx < 3 && m.dy < 3, JSON.stringify(m));
+  await r.click('#email', { clickCount: 3 }); await r.keyboard.type('sara@exemple.fr'); await wait(200);
+  check('erreur corrigée : le coin corné disparaît', await r.$eval('.pli-mark', (e) => e.hidden), '');
+  await r.click('#f1 button[type=submit]'); await wait(300);
+
+  // Comportement : une astuce commence par un coup d'œil silencieux
+  await r.evaluate(() => pli.addRules([{ id: 't-hint', on: 'test:hint', level: 'hint', text: 'Astuce de test', maxShows: 5, maxDismiss: 9 }]));
+  await r.focus('#phone');
+  await r.evaluate(() => pli.emit('test:hint', { el: document.getElementById('phone') })); await wait(1900);
+  check('astuce : d’abord un regard muet (signal + coin corné, pas de bulle)', (await rb()) === '' && (await rstate()) === 'notice' && !(await r.$eval('.pli-mark', (e) => e.hidden)), (await rstate()) + ' / ' + (await rb()));
+  await r.keyboard.type('06'); await wait(300);
+  check('l’utilisateur agit pendant le regard : Pli ne dit rien', (await rb()) === '' && (await r.evaluate(() => pli.stats().selfSolved)) === 1, await rb());
+  await r.click('#phone', { clickCount: 3 }); await r.keyboard.press('Backspace');
+  await r.evaluate(() => pli.emit('test:hint', { el: document.getElementById('phone') })); await wait(1700 + 3700);
+  check('toujours bloqué après le regard : Pli parle', (await rb()).includes('Astuce de test'), await rb());
+  await r.click('.pli-x'); await wait(200);
+
+  // Gestes : glisser le déplace, le soulever l'ouvre, l'appuyer vers le bas le fait taire
+  await wait(1800);   // il est rentré chez lui
+  const center = () => r.$eval('.pli-launcher', (e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, right: b.right }; });
+  let c = await center();
+  check('au repos, Pli se tient en bas à droite de l’écran', c.right > 1100 && c.right <= 1200, JSON.stringify(c));
+  await r.mouse.move(c.x, c.y); await r.mouse.down(); await r.mouse.move(c.x - 300, c.y, { steps: 8 }); await r.mouse.up(); await wait(200);
+  const moved = await center();
+  check('glisser Pli à gauche le déplace (s’il gêne)', moved.x < c.x - 250, JSON.stringify(moved));
+  c = moved;
+  await r.mouse.move(c.x, c.y); await r.mouse.down(); await r.mouse.move(c.x, c.y - 25, { steps: 4 });
+  const lift = await r.$eval('.pli-root', (e) => parseFloat(e.style.getPropertyValue('--pli-lift')));
+  await r.mouse.move(c.x, c.y - 60, { steps: 4 }); await r.mouse.up(); await wait(300);
+  check('le soulever : il suit le doigt puis s’ouvre', lift < -15 && (await rb()) !== '', lift + ' / ' + (await rb()));
+  await r.click('.pli-x'); await wait(1800);
+  const back = await center();
+  check('après la bulle, il revient à la place choisie', Math.abs(back.x - moved.x) < 4, JSON.stringify(back));
+  await r.mouse.move(back.x, back.y); await r.mouse.down(); await r.mouse.move(back.x, back.y + 20, { steps: 4 }); await r.mouse.up(); await wait(900 + 1100);
+  const rest = await center();
+  check('l’appuyer vers le bas : il va s’adosser au bord, en veille', (await rstate()) === 'sleep' && (rest.right >= 1199 || rest.left <= 1), (await rstate()) + ' ' + JSON.stringify(rest));
+  await r.evaluate(() => { pli.unmute(); const st = JSON.parse(localStorage.getItem('pli-mascotte')); delete st.homeFrac; localStorage.setItem('pli-mascotte', JSON.stringify(st)); }); await wait(200);
+  await r.evaluate(() => { const b = document.querySelector('.pli-bubble'); if (!b.hidden) pli.close(); });
+
+  // Autorégulation : 3 refus dans la session → Pli propose (en silence) de parler moins
+  await r.evaluate(() => { sessionStorage.clear(); pli.forget(); });
+  await r.evaluate(() => pli.addRules([1, 2, 3].map((i) => ({ id: 'b' + i, on: 'test:b' + i, level: 'blocker', text: 'Erreur ' + i }))));
+  for (const i of [1, 2, 3]) {
+    await r.evaluate((n) => pli.emit('test:b' + n), i); await wait(1700);
+    await r.click('.pli-x'); await wait(150);
+  }
+  check('3 fermetures : proposition gardée en signal, sans bulle', (await rb()) === '' && (await r.$eval('.pli-root', (e) => e.dataset.pending)) === '1', await rb());
+  await r.click('.pli-launcher'); await wait(1100);   // la tablette se construit (< 1 s) avant qu'on clique dedans
+  check('la proposition demande l’avis', (await rb()).includes('mode discret'), await rb());
+  await r.click('.pli-btn-primary'); await wait(100);
+  check('« Oui » : Pli passe en mode discret', (await r.evaluate(() => pli.getFrequency())) === 'discreet', '');
+
+  // Marque-page : on quitte une section, on revient à l'accueil → Pli propose d'y retourner
+  await r.evaluate(() => { pli.forget(); sessionStorage.clear(); localStorage.setItem('pli-mascotte', JSON.stringify({ introduced: true })); location.hash = '#etape-2'; });
+  await r.goto('about:blank'); await r.goto(DEMO); await wait(3400);
+  check('marque-page : au retour, Pli propose de revenir où l’on était', (await rb()).includes('corné la page'), await rb());
+  await r.click('.pli-btn-primary'); await wait(400);
+  check('« Y retourner » ramène à la section', (await r.evaluate(() => location.hash)) === '#etape-2', await r.evaluate(() => location.hash));
+
+  // Membres et chapeau : chaque état est une posture
+  const pose = await r.evaluate(async () => {
+    const t = (sel) => getComputedStyle(document.querySelector(sel)).transform;
+    const out = { parts: ['.pli-hat', '.pli-arm-l', '.pli-arm-r', '.pli-leg-a', '.pli-leg-b'].every((s) => document.querySelector(s)) };
+    pli.setState('concern'); await new Promise((r) => setTimeout(r, 450));
+    out.concern = t('.pli-arm-l') !== 'none' && t('.pli-arm-r') !== 'none';   // deux mains sur le chapeau
+    pli.mute('session'); await new Promise((r) => setTimeout(r, 1400));
+    out.sleepHat = t('.pli-hat');                                          // chapeau descendu sur les yeux
+    out.sleepSize = document.querySelector('.pli-svg').getBoundingClientRect().width;
+    pli.unmute();
+    return out;
+  });
+  check('Pli a un chapeau, deux bras et deux jambes', pose.parts, JSON.stringify(pose));
+  check('inquiet : il retient son chapeau à deux mains', pose.concern, JSON.stringify(pose));
+  check('« Chut » : adossé au coin, chapeau sur les yeux, assez grand pour être vu', /matrix/.test(pose.sleepHat) && pose.sleepSize >= 44, JSON.stringify(pose));
+
+  // La page se déplie : le message s'écrit sur Pli lui-même
+  await r.evaluate(() => pli.addRules([
+    { id: 't-write', on: 'test:write', level: 'hint', text: 'Ce champ est facultatif : vous pouvez le laisser vide et passer au suivant.', maxShows: 9, maxDismiss: 9 },
+    { id: 't-vid', on: 'ask', label: 'Vidéo de test', text: 'Je deviens un écran.', video: { src: 'media/linux-3-etapes.webm', title: 'Tester Linux', autoplay: false } }]));
+  const writing = await r.evaluate(async () => {
+    pli.emit('test:write');
+    const bubble = document.querySelector('.pli-bubble');
+    for (let i = 0; i < 40 && bubble.hidden; i++) await new Promise((r) => setTimeout(r, 20));
+    const sheet = bubble.querySelector('.pli-sheet');
+    const out = { sheet: !!sheet, face: !!bubble.querySelector('.pli-sheet-face'), hat: !!bubble.querySelector('.pli-sheet-hat'), writing: sheet.classList.contains('pli-writing'), hidden: sheet.querySelectorAll('.pli-w:not(.pli-on)').length };
+    await new Promise((r) => setTimeout(r, 1300));
+    const p = document.querySelector('.pli-launcher').getBoundingClientRect(), b = bubble.getBoundingClientRect();
+    out.done = !sheet.classList.contains('pli-writing') && sheet.querySelectorAll('.pli-w:not(.pli-on)').length === 0;
+    out.text = sheet.querySelector('.pli-text').innerText;
+    out.body = getComputedStyle(document.querySelector('.pli-launcher .pli-body')).opacity;
+    out.covers = b.left <= p.left + p.width / 2 && b.right >= p.left + p.width / 2;
+    return out;
+  });
+  check('la page se déplie : yeux et chapeau sur la page, Pli debout ne garde que ses jambes', writing.sheet && writing.face && writing.hat && writing.body === '0' && writing.covers, JSON.stringify(writing));
+  check('une astuce s’écrit mot à mot sur la page', writing.writing && writing.hidden > 3, JSON.stringify(writing));
+  check('l’écriture finit en moins d’une seconde et garde le texte entier', writing.done && writing.text.startsWith('Ce champ est facultatif : vous pouvez'), JSON.stringify(writing));
+  await r.click('.pli-x'); await wait(300);
+  const skip = await r.evaluate(async () => {
+    pli.emit('test:write');
+    const bubble = document.querySelector('.pli-bubble');
+    for (let i = 0; i < 40 && bubble.hidden; i++) await new Promise((r) => setTimeout(r, 20));
+    bubble.querySelector('.pli-text').click();
+    return bubble.querySelectorAll('.pli-w:not(.pli-on)').length;
+  });
+  check('un clic sur la page achève l’écriture', skip === 0, String(skip));
+  await wait(450);   // la page finit de se déplier avant qu'on vise sa croix
+  await r.click('.pli-x'); await wait(300);
+
+  // La signature : la page de papier devient un écran, montre la vidéo, puis redevient papier
+  await r.waitForFunction(() => document.querySelector('.pli-bubble').hidden && !document.querySelector('.pli-root').hasAttribute('data-walk'), { timeout: 4000 });
+  await r.evaluate(() => pli.open());
+  await r.waitForFunction(() => [...document.querySelectorAll('.pli-list .pli-btn')].some((b) => b.textContent === 'Vidéo de test'), { timeout: 3000 });
+  await r.evaluate(() => [...document.querySelectorAll('.pli-list .pli-btn')].find((b) => b.textContent === 'Vidéo de test').click()); await wait(450);
+  check('une règle avec vidéo propose « Voir la vidéo »', (await rb()).includes('Voir la vidéo'), await rb());
+  const phases = await r.evaluate(async () => {
+    const bub = document.querySelector('.pli-bubble'), seen = [];
+    const mo = new MutationObserver(() => { const p = bub.dataset.phase; if (p && seen[seen.length - 1] !== p) seen.push(p); });
+    mo.observe(bub, { attributes: true, attributeFilter: ['data-phase'] });
+    [...document.querySelectorAll('.pli-btn')].find((b) => b.textContent === 'Voir la vidéo').click();
+    await new Promise((r) => setTimeout(r, 1100));
+    mo.disconnect();
+    const sheet = bub.querySelector('.pli-sheet'), v = bub.querySelector('.pli-screen video');
+    const overlap = window.textOverlap(bub);
+    return { overlap, seen, sameElement: !!sheet && sheet.isConnected, hidden: bub.hidden, mode: bub.dataset.mode, src: v && v.getAttribute('src'), controls: v && v.controls,
+      fold: !!bub.querySelector('.pli-fold'), hat: !!bub.querySelector('.pli-sheet-hat'), hands: bub.querySelectorAll('.pli-hand').length, face: !!bub.querySelector('.pli-sheet-face'),
+      width: sheet.getBoundingClientRect().width, focus: bub.contains(document.activeElement), state: pli.state, devices: document.querySelectorAll('.pli-device').length };
+  });
+  check('la vidéo : la feuille ouverte devient l’écran (même élément, pas d’appareil ajouté)', phases.seen.join('>') === 'screen' && phases.sameElement && !phases.hidden && phases.devices === 0, JSON.stringify(phases));
+  check('l’écran garde l’identité du papier : coin corné, chapeau, mains, yeux', phases.fold && phases.hat && phases.hands === 2 && phases.face, JSON.stringify(phases));
+  check('l’écran montre la vidéo (contrôles), dans une zone sans texte, à la taille de la place libre (≥ 200 px)', phases.mode === 'screen' && /linux-3-etapes\.webm$/.test(phases.src) && phases.controls && phases.width >= 200 && phases.overlap === 0, JSON.stringify(phases));
+  check('le focus va à la vidéo, Pli est en état « affichage »', phases.focus && (phases.state === 'display' || phases.state === 'think'), JSON.stringify(phases));
+  const ret = await r.evaluate(async () => {
+    const bub = document.querySelector('.pli-bubble'), seen = [];
+    const mo = new MutationObserver(() => { const p = bub.dataset.phase; if (p && seen[seen.length - 1] !== p) seen.push(p); });
+    mo.observe(bub, { attributes: true, attributeFilter: ['data-phase'] });
+    await new Promise((res) => { const t0 = performance.now(); const k = () => (!document.querySelector('.pli-root').hasAttribute('data-shatter') || performance.now() - t0 > 4000) ? res() : setTimeout(k, 30); k(); });   // l'entrée finit avant la fermeture
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await new Promise((r) => setTimeout(r, 450));
+    const shards = +((document.querySelector('.pli-morph') || {}).dataset || {}).n || 0;
+    await new Promise((r) => setTimeout(r, 950));
+    mo.disconnect();
+    return { seen, shards, left: document.querySelectorAll('.pli-morph').length, hidden: bub.hidden, ghosts: document.querySelectorAll('.pli-ghost').length, body: getComputedStyle(document.querySelector('.pli-launcher .pli-body')).opacity, video: pli.stats().video || 0, videos: document.querySelectorAll('video').length, focusHome: document.activeElement === document.querySelector('.pli-launcher') };
+  });
+  check('Échap : l’écran s’éteint (pixels), se défait en cailloux de lumière qui refont Pli', ret.seen.join('>') === 'unscreen' && ret.shards >= 250 && ret.hidden && ret.ghosts === 0 && ret.left === 0 && parseFloat(ret.body) > 0.95, JSON.stringify(ret));
+  check('après le retour : plus de vidéo en mémoire, le focus revient à Pli', ret.videos === 0 && ret.focusHome && ret.video >= 1, JSON.stringify(ret));
+  const stress = await r.evaluate(async () => {
+    const W = (ms) => new Promise((r) => setTimeout(r, ms));
+    pli.showVideo('media/linux-3-etapes.webm', { title: 'A', autoplay: false }); await W(500);
+    pli.dismiss(); await W(150);                                   // retour interrompu en pleine transformation
+    pli.showVideo('media/linux-3-etapes.webm', { title: 'B', autoplay: false }); await W(60);
+    pli.showVideo('media/linux-3-etapes.webm', { title: 'C', autoplay: false }); await W(1300);   // deux demandes rapprochées
+    const mid = { screens: document.querySelectorAll('.pli-bubble:not(.pli-ghost) .pli-screen').length, phase: document.querySelector('.pli-bubble').dataset.phase, title: document.querySelector('.pli-bubble .pli-name').textContent };
+    pli.closeVideo(); await W(1400);
+    return { mid, hidden: document.querySelector('.pli-bubble').hidden, videos: document.querySelectorAll('video').length, ghosts: document.querySelectorAll('.pli-ghost').length };
+  });
+  check('interruptions et demandes répétées : un seul écran, le dernier demandé', stress.mid.screens === 1 && stress.mid.phase === 'screen' && stress.mid.title === 'C', JSON.stringify(stress));
+  check('après les interruptions : tout est rangé', stress.hidden && stress.videos === 0 && stress.ghosts === 0, JSON.stringify(stress));
+  await r.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]); await wait(100);
+  const calm = await r.evaluate(() => { pli.showVideo('media/linux-3-etapes.webm', { title: 'T', autoplay: false }); const b = document.querySelector('.pli-bubble'); const on = !b.hidden && b.dataset.phase === 'screen'; pli.closeVideo(); return on && b.hidden; });
+  check('mouvement réduit : l’écran apparaît et disparaît sans transformation', calm, '');
+  await r.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+
+  // Contenus modulaires : étapes, image, texte, et un type ajouté de l'extérieur
+  const kinds = await r.evaluate(async () => {
+    const W = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = {};
+    pli.present({ type: 'steps', title: 'Étapes', steps: ['Un', 'Deux', 'Trois'] }); await W(1700);
+    out.steps = { n: document.querySelectorAll('.pli-bubble .pli-steps li').length, lit: document.querySelectorAll('.pli-bubble .pli-steps li.pli-on').length, focus: document.activeElement.classList.contains('pli-screen-body') };
+    pli.present({ type: 'image', src: 'media/cle-usb-linux.svg', alt: 'Schéma de test', width: 640, height: 360, caption: 'Légende' }); await W(1500);
+    const img = document.querySelector('.pli-bubble .pli-img img');
+    out.image = { alt: img && img.alt, caption: document.querySelector('.pli-bubble .pli-img figcaption').textContent };
+    Pli.registerContent('citation', (c) => { const q = document.createElement('blockquote'); q.className = 't-quote'; q.textContent = c.quote; return { el: q, maxWidth: 300 }; });
+    pli.present({ type: 'citation', quote: 'Le papier se souvient.' }); await W(1500);
+    out.custom = !!document.querySelector('.pli-bubble .t-quote');
+    out.unknown = pli.present({ type: 'inexistant' });
+    pli.dismiss(); await W(1400);
+    out.closed = document.querySelector('.pli-bubble').hidden;
+    return out;
+  });
+  check('contenu « étapes » : trois étapes qui s’allument, consultables au clavier', kinds.steps.n === 3 && kinds.steps.lit === 3 && kinds.steps.focus, JSON.stringify(kinds));
+  check('contenu « image » : texte alternatif et légende', kinds.image.alt === 'Schéma de test' && kinds.image.caption === 'Légende', JSON.stringify(kinds));
+  check('un nouveau type de contenu s’ajoute sans toucher à Pli ; un type inconnu est refusé', kinds.custom && kinds.unknown === false && kinds.closed, JSON.stringify(kinds));
+
+  // Curiosité : les yeux suivent le pointeur quand il passe près de Pli
+  await r.waitForFunction(() => document.querySelector('.pli-bubble').hidden && !document.querySelector('.pli-root').hasAttribute('data-walk'), { timeout: 4000 });
+  const eye = await r.$eval('.pli-launcher', (e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height * 0.45 }; });
+  await r.mouse.move(eye.x - 150, eye.y - 60, { steps: 4 }); await wait(150);
+  const near = await gaze();
+  const mirrored = await r.$eval('.pli-root', (e) => e.dataset.face === 'left');
+  const nearX = mirrored ? -near[0] : near[0];   // à l'écran : le dessin peut être retourné
+  await r.mouse.move(40, 40, { steps: 4 }); await wait(150);
+  const far = await gaze();
+  check('curieux : ses yeux suivent le pointeur proche, pas le pointeur lointain', nearX < -1 && near[1] < 0 && far[0] === 0 && far[1] === 0, JSON.stringify({ near, far }));
+  check('aucune animation infinie (règle 10) ; la respiration est un souffle ponctuel', await r.evaluate(() => !/infinite/.test(Pli.css) && /pli-breathe/.test(Pli.css)), '');
+
+  // Mode papier par défaut : ouvrir Pli ouvre le menu sur papier, sans transformation ; seul un contenu numérique (vidéo) fait passer Pli en tablette
+  await r.evaluate(() => { if (pli.isMuted()) pli.unmute(); pli.close(); });
+  await r.waitForFunction(() => document.querySelector('.pli-bubble').hidden && !document.querySelector('.pli-morph') && !document.querySelector('.pli-root').hasAttribute('data-walk'), { timeout: 4000 });
+  await r.evaluate(() => { pli.destroy(); window.pli = Pli.create({ intro: false, bookmark: false, glance: 0 }); });
+  await wait(400);
+  const paper = await r.evaluate(async () => {
+    const W = (ms) => new Promise((res) => setTimeout(res, ms));
+    const bub = document.querySelector('.pli-bubble'), legs = () => getComputedStyle(document.querySelector('.pli-legs')).opacity;
+    const out = {};
+    document.querySelector('.pli-launcher').click(); await W(500);
+    out.open = { layers: document.querySelectorAll('.pli-morph').length, visible: !bub.hidden, mode: bub.dataset.mode || null, legs: legs() };
+    pli.close(); await W(900);
+    pli.present({ type: 'steps', title: 'Étapes', steps: ['Un', 'Deux'] }); await W(500);
+    out.steps = { layers: document.querySelectorAll('.pli-morph').length, visible: !bub.hidden, mode: bub.dataset.mode || null };
+    pli.dismiss(); await W(1200);
+    out.back = { hidden: bub.hidden, layers: document.querySelectorAll('.pli-morph').length };
+    return out;
+  });
+  check('ouvrir Pli : le menu s’ouvre sur papier, sans transformation ni particules', paper.open.layers === 0 && paper.open.visible && paper.open.mode === null && paper.open.legs === '1', JSON.stringify(paper.open));
+  check('un contenu sur papier (étapes) ne transforme pas Pli ; il se referme sans particules', paper.steps.layers === 0 && paper.steps.visible && paper.steps.mode !== 'tablet' && paper.back.hidden && paper.back.layers === 0, JSON.stringify(paper));
+
+  // La signature : une vidéo (contenu numérique) fait se défaire Pli en cailloux de lumière, membres compris, à la vraie durée (5,2 s)
+  await r.evaluate(() => { pli.close(); });
+  await r.waitForFunction(() => document.querySelector('.pli-bubble').hidden && !document.querySelector('.pli-morph'), { timeout: 4000 });
+  const seg = await r.evaluate(async () => {
+    const W = (ms) => new Promise((res) => setTimeout(res, ms));
+    const root = document.querySelector('.pli-root'), bub = document.querySelector('.pli-bubble'), body = () => getComputedStyle(document.querySelector('.pli-launcher .pli-body')).opacity;
+    const legs = () => getComputedStyle(document.querySelector('.pli-legs')).opacity, cv = () => document.querySelectorAll('.pli-morph');
+    const out = {};
+    pli.open(); await W(500);
+    pli.showVideo('media/linux-3-etapes.webm', { title: 'T', autoplay: false }); await W(60);
+    const c = cv()[0];
+    out.start = { layers: cv().length, n: c && +c.dataset.n, dust: c && +c.dataset.dust, grain: c && +c.dataset.grain, dir: root.getAttribute('data-shatter'), legs: +legs(), assembling: bub.classList.contains('pli-assembling') };
+    { const fr = bub.getBoundingClientRect(); out.start.overlap = window.textOverlap(bub); out.start.free = bub.hasAttribute('data-free'); out.start.fr = { w: fr.width / innerWidth, cx: (fr.left + fr.width / 2) / innerWidth, cy: (fr.top + fr.height / 2) / innerHeight }; }
+    await W(1500);
+    out.flight = { layers: cv().length, body: +body(), legs: +legs(), dir: root.getAttribute('data-shatter') };
+    document.querySelector('.pli-launcher').click();   // un clic de plus pendant la transformation est ignoré
+    out.clickIgnored = !bub.hidden && root.getAttribute('data-shatter') === 'in';
+    await W(1500);
+    out.mid = { layers: cv().length, dir: root.getAttribute('data-shatter') };
+    await W(2600);
+    out.built = { layers: cv().length, mode: bub.dataset.mode, visible: !bub.hidden && getComputedStyle(bub).opacity === '1', focus: bub.contains(document.activeElement), attr: root.hasAttribute('data-shatter') };
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await W(400);
+    out.close = { layers: cv().length, n: cv()[0] && +cv()[0].dataset.n, dir: root.getAttribute('data-shatter'), hidden: bub.hidden, body: +body() };
+    await W(5600);
+    out.rebuilt = { layers: cv().length, body: body(), legs: legs(), attr: root.hasAttribute('data-shatter'), ghosts: document.querySelectorAll('.pli-ghost').length };
+    // fermer en route : les cailloux font demi-tour depuis le point atteint
+    pli.showVideo('media/linux-3-etapes.webm', { title: 'U', autoplay: false }); await W(2000);
+    const t0 = performance.now();
+    pli.closeVideo();
+    await new Promise((res) => { const k = () => (!document.querySelector('.pli-morph') || performance.now() - t0 > 9000) ? res() : setTimeout(k, 50); k(); });
+    out.flip = { back: Math.round(performance.now() - t0), hidden: bub.hidden, body: body(), legs: legs() };
+    // demandes répétées : jamais deux transformations à la fois, tout est rangé à la fin
+    let maxLayers = 0;
+    for (let k = 0; k < 3; k++) {
+      pli.showVideo('media/linux-3-etapes.webm', { title: 'V', autoplay: false }); await W(150); maxLayers = Math.max(maxLayers, cv().length);
+      pli.closeVideo(); await W(150); maxLayers = Math.max(maxLayers, cv().length);
+    }
+    await W(6000);
+    out.repeat = { maxLayers, layers: cv().length, hidden: bub.hidden, body: body(), assembling: !!document.querySelector('.pli-assembling') };
+    return out;
+  });
+  check('une vidéo fait défaire Pli en cailloux : un seul canevas, 4 700 cailloux de nuée (membres compris), Pli encore là au départ, jambes retirées de la page', seg.start.layers === 1 && seg.start.n >= 4700 && seg.start.grain === 4700 && seg.start.dust >= 150 && seg.start.dir === 'in' && seg.start.legs < 0.05 && seg.start.assembling, JSON.stringify(seg.start));
+  check('en vol : le corps et les jambes ont disparu de leur place ; les cailloux voyagent', seg.flight.layers === 1 && seg.flight.body < 0.05 && seg.flight.legs < 0.05 && seg.flight.dir === 'in' && seg.mid.layers === 1, JSON.stringify({ f: seg.flight, m: seg.mid }));
+  check('pendant la transformation, un clic de plus est ignoré', seg.clickIgnored, JSON.stringify(seg));
+  check('l’écran construit devient la tablette : interface visible, focus dedans, canevas retiré', seg.built.layers === 0 && seg.built.mode === 'screen' && seg.built.visible && seg.built.focus && !seg.built.attr, JSON.stringify(seg.built));
+  check('écran libre : posé dans une zone sans texte, largeur adaptée à la place', seg.start.free && seg.start.overlap === 0 && seg.start.fr.w >= 0.15 && seg.start.fr.w <= 0.45, JSON.stringify(seg.start.fr) + ' overlap=' + seg.start.overlap);
+  check('fermer : les mêmes cailloux défont l’écran et refont Pli à sa place, jambes comprises', seg.close.layers === 1 && seg.close.n === seg.start.n && seg.close.dir === 'out' && seg.close.hidden && seg.close.body < 0.05 && seg.rebuilt.layers === 0 && seg.rebuilt.body === '1' && seg.rebuilt.legs === '1' && !seg.rebuilt.attr && seg.rebuilt.ghosts === 0, JSON.stringify({ close: seg.close, rebuilt: seg.rebuilt }));
+  check('fermer en route : demi-tour depuis le point atteint (≈ 2 s, pas 5 s)', seg.flip.back > 1200 && seg.flip.back < 3600 && seg.flip.hidden && seg.flip.body === '1' && seg.flip.legs === '1', JSON.stringify(seg.flip));
+  check('demandes répétées : une seule transformation à la fois, tout est rangé', seg.repeat.maxLayers <= 1 && seg.repeat.layers === 0 && seg.repeat.hidden && seg.repeat.body === '1' && !seg.repeat.assembling, JSON.stringify(seg.repeat));
+  await r.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]); await wait(100);
+  const calmShards = await r.evaluate(() => { pli.open(); pli.showVideo('media/linux-3-etapes.webm', { title: 'R', autoplay: false }); const n = document.querySelectorAll('.pli-morph').length, vis = getComputedStyle(document.querySelector('.pli-bubble')).opacity; pli.closeVideo(); return { n, vis }; });
+  check('mouvement réduit : l’écran est là tout de suite, sans particules', calmShards.n === 0 && calmShards.vis === '1', JSON.stringify(calmShards));
+  await r.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+  await wait(900);
+  await r.setViewport({ width: 360, height: 640, isMobile: true, hasTouch: true }); await wait(400);
+  const phone = await r.evaluate(async () => {
+    const W = (ms) => new Promise((res) => setTimeout(res, ms));
+    pli.open(); await W(300);
+    pli.showVideo('media/linux-3-etapes.webm', { title: 'M', autoplay: false }); await W(60);
+    const c = document.querySelector('.pli-morph'), b = c.getBoundingClientRect();
+    const n = +c.dataset.n, inView = b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5;
+    await W(5300);
+    const t = document.querySelector('.pli-sheet').getBoundingClientRect();
+    pli.closeVideo(); await W(5800);
+    return { n, inView, fits: t.left >= 0 && t.right <= innerWidth, w: Math.round(t.width), clean: !document.querySelector('.pli-morph'), hscroll: document.documentElement.scrollWidth > innerWidth };
+  });
+  check('mobile : environ 1 500 grains (storyboard), toutes dans l’écran, toutes dans l’écran ; la tablette tient dans la largeur', phone.n >= 1400 && phone.n < 2000 && phone.inView && phone.fits && phone.clean && !phone.hscroll, JSON.stringify(phone));
+  await r.setViewport({ width: 1200, height: 800 });
+
+  // Thème sombre « papier à la lampe »
+  const dark = await r.evaluate(() => { pli.destroy(); window.pli = Pli.create({ intro: false, theme: 'dark', bookmark: false }); return getComputedStyle(document.querySelector('.pli-root')).getPropertyValue('--pli-bubble').trim(); });
+  check('thème sombre : bulle sombre', dark.toLowerCase() === '#25282f', dark);
+
+  check('aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
+  await browser.close();
+  console.log(failed ? `\n${failed} test(s) en échec` : '\nTous les tests passent');
+  process.exit(failed ? 1 : 0);
+})();

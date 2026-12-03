@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pli — démo de la mascotte</title>
+<style>
+  :root { --ink:#1D1D1B; --muted:#5B5A55; --line:#D9CFBC; --paper:#FFFDF7; --bg:#F4EFE4; --accent:#1F5F5B; --err:#A12D1F; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Arabic",sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:20px 24px 8px; max-width:1100px; margin:0 auto; }
+  header h1 { margin:0 0 4px; font-size:24px; }
+  header p { margin:0; color:var(--muted); max-width:70ch; }
+  .langs { margin-top:10px; display:flex; gap:6px; flex-wrap:wrap; }
+  .langs button, .tools button { font:inherit; font-size:14px; padding:6px 12px; min-height:36px; border-radius:8px; border:2px solid var(--ink); background:#fff; cursor:pointer; }
+  .langs button[aria-pressed="true"] { background:var(--ink); color:#fff; }
+  main { max-width:1100px; margin:0 auto; padding:12px 24px 140px; display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:20px; }
+  @media (max-width:820px){ main { grid-template-columns:1fr; } }
+  .card { background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:20px; }
+  .card h2 { margin:0 0 4px; font-size:19px; }
+  .steps { display:flex; gap:8px; margin:0 0 16px; padding:0; list-style:none; font-size:14px; color:var(--muted); }
+  .steps li[aria-current="step"] { color:var(--ink); font-weight:700; }
+  label { display:block; font-weight:600; margin:14px 0 4px; }
+  .opt { font-weight:400; color:var(--muted); }
+  input[type=text], input[type=email], input[type=password], input[type=tel] { width:100%; font:inherit; padding:10px 12px; border:2px solid #8C8676; border-radius:8px; background:#fff; }
+  input:focus-visible, button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  input[aria-invalid="true"] { border-color:var(--err); }
+  .err { color:var(--err); font-size:14px; margin:4px 0 0; min-height:1.2em; }
+  .hint { font-size:14px; color:var(--muted); margin:4px 0 0; }
+  .check { display:flex; gap:8px; align-items:center; font-weight:400; }
+  .check input { width:20px; height:20px; }
+  .row { display:flex; gap:10px; margin-top:20px; flex-wrap:wrap; }
+  .btn { font:inherit; font-weight:600; padding:10px 18px; min-height:44px; border-radius:10px; border:2px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  .btn.secondary { background:#fff; color:var(--accent); }
+  .btn[aria-disabled="true"] { background:#CFCABE; border-color:#CFCABE; color:#5B5A55; cursor:not-allowed; }
+  .done { font-size:18px; }
+  .tools { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 12px; }
+  #log { list-style:none; margin:0; padding:0; font:13px/1.4 ui-monospace,Menlo,Consolas,monospace; max-height:340px; overflow:auto; border-top:1px solid var(--line); }
+  #log li { padding:5px 0; border-bottom:1px solid #EFE8DA; }
+  #log b { color:var(--accent); }
+  .try { margin:8px 0 0; padding-inline-start:20px; color:var(--muted); font-size:14px; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="title">Pli, le coin corné qui aide et sait se taire</h1>
+  <p data-t="intro">Une application fictive pour montrer la mascotte. Pli vit dans le coin en bas de l'écran : c'est le coin de la page, replié. Remplissez le formulaire, faites des erreurs, hésitez : il n'intervient que si vous êtes bloqué.</p>
+  <div class="langs" role="group" aria-label="Langue">
+    <button type="button" data-lang="fr" aria-pressed="true">Français</button>
+    <button type="button" data-lang="en" aria-pressed="false">English</button>
+    <button type="button" data-lang="ar" aria-pressed="false">العربية</button>
+  </div>
+</header>
+
+<main>
+  <section class="card" aria-labelledby="app-title">
+    <h2 id="app-title" data-t="appTitle">Inscription à l'atelier</h2>
+    <ol class="steps">
+      <li id="s1" aria-current="step" data-t="step1">1. Vous</li>
+      <li id="s2" data-t="step2">2. Votre compte</li>
+      <li id="s3" data-t="step3">3. Terminé</li>
+    </ol>
+
+    <form id="f1" novalidate>
+      <label for="name" data-t="name">Nom</label>
+      <input id="name" name="name" type="text" autocomplete="name" required>
+      <p class="err" id="name-err" aria-live="polite"></p>
+      <label for="email" data-t="email">Adresse e-mail</label>
+      <input id="email" name="email" type="email" autocomplete="email" required aria-describedby="email-err">
+      <p class="err" id="email-err" aria-live="polite"></p>
+      <div class="row"><button class="btn" type="submit" data-t="next">Continuer</button></div>
+    </form>
+
+    <form id="f2" novalidate hidden>
+      <label for="password" data-t="password">Mot de passe</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" required aria-describedby="pw-err pw-hint">
+      <p class="err" id="pw-err" aria-live="polite"></p>
+      <p class="hint" id="pw-hint" hidden data-t="pwRules">8 caractères minimum, dont au moins un chiffre.</p>
+      <label for="phone"><span data-t="phone">Téléphone</span> <span class="opt" data-t="optional">(facultatif)</span></label>
+      <input id="phone" name="phone" type="tel" autocomplete="tel">
+      <label class="check"><input id="terms" name="terms" type="checkbox"> <span data-t="terms">J'accepte le règlement de l'atelier</span></label>
+      <div class="row">
+        <button class="btn secondary" type="button" id="back" data-t="back">Retour</button>
+        <button class="btn" type="submit" id="submit" aria-disabled="true" aria-describedby="submit-why" data-t="submit">Valider</button>
+      </div>
+      <p class="hint" id="submit-why" data-t="submitWhy">Le bouton s'active quand le mot de passe et le règlement sont remplis.</p>
+    </form>
+
+    <div id="f3" hidden>
+      <p class="done" data-t="done">Inscription envoyée. À bientôt à l'atelier !</p>
+      <button class="btn secondary" type="button" id="restart" data-t="restart">Recommencer</button>
+    </div>
+  </section>
+
+  <aside class="card" aria-labelledby="bk">
+    <h2 id="bk" data-t="backstage">Coulisses</h2>
+    <p class="hint" data-t="backstageIntro">Ce que Pli perçoit et décide, en direct.</p>
+    <ul class="try">
+      <li data-t="try1">Tapez une adresse e-mail sans « @ », puis Continuer.</li>
+      <li data-t="try2">Cliquez trois fois vite sur « Valider » grisé.</li>
+      <li data-t="try3">Ratez deux fois le mot de passe.</li>
+      <li data-t="try4">Restez 8 s dans le champ téléphone vide.</li>
+      <li data-t="try5">Cliquez sur Pli, puis « Chut » ou Échap.</li>
+    </ul>
+    <div class="tools">
+      <button type="button" id="t-return" data-t="tReturn">Simuler un retour plus tard</button>
+      <button type="button" id="t-open" data-t="tOpen">Ouvrir Pli (Alt+Maj+B)</button>
+      <button type="button" id="t-forget" data-t="tForget">Effacer la mémoire de Pli</button>
+    </div>
+    <ol id="log" aria-label="Journal de Pli"></ol>
+  </aside>
+</main>
+
+<script src="../pli.js"></script>
+<script>
+(function () {
+  'use strict';
+  var store = { get:function(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }, set:function(k,v){ try { localStorage.setItem(k,v); } catch (e) {} } };
+  var lang = store.get('pli-demo-lang') || 'fr';
+
+  /* ---------- Textes de la démo ---------- */
+  var UI = {
+    fr: {},
+    en: { title:'Pli, the dog-eared corner that helps and knows when to hush', intro:'A mock app to show the mascot. Pli lives in the bottom corner of the screen: the corner of the page, folded. Fill in the form, make mistakes, hesitate: it only steps in when you are stuck.', appTitle:'Workshop sign-up', step1:'1. You', step2:'2. Your account', step3:'3. Done', name:'Name', email:'Email address', next:'Continue', password:'Password', pwRules:'At least 8 characters, including a digit.', phone:'Phone', optional:'(optional)', terms:'I accept the workshop rules', back:'Back', submit:'Submit', submitWhy:'The button turns on once the password and rules are filled in.', done:'Sign-up sent. See you at the workshop!', restart:'Start over', backstage:'Backstage', backstageIntro:'What Pli perceives and decides, live.', try1:'Type an email without "@", then Continue.', try2:'Click the greyed "Submit" three times fast.', try3:'Get the password wrong twice.', try4:'Stay 8 s in the empty phone field.', try5:'Click Pli, then "Hush" or Esc.', tReturn:'Simulate coming back later', tOpen:'Open Pli (Alt+Shift+B)', tForget:'Clear Pli’s memory' },
+    ar: { title:'«بلي»، زاوية الصفحة المطوية التي تساعد وتعرف متى تصمت', intro:'تطبيق تجريبي لعرض التميمة. تعيش «بلي» في الزاوية السفلية من الشاشة: إنها زاوية الصفحة المطوية. املأ الاستمارة، أخطئ، تردد: لن تتدخل إلا إذا تعثرت.', appTitle:'التسجيل في الورشة', step1:'1. أنت', step2:'2. حسابك', step3:'3. تم', name:'الاسم', email:'البريد الإلكتروني', next:'متابعة', password:'كلمة المرور', pwRules:'8 أحرف على الأقل، منها رقم واحد.', phone:'الهاتف', optional:'(اختياري)', terms:'أوافق على نظام الورشة', back:'رجوع', submit:'تأكيد', submitWhy:'يتفعّل الزر بعد إدخال كلمة المرور والموافقة على النظام.', done:'تم إرسال التسجيل. نراك في الورشة!', restart:'إعادة', backstage:'الكواليس', backstageIntro:'ما تلاحظه «بلي» وتقرره، مباشرة.', try1:'اكتب بريدًا بلا «@» ثم اضغط متابعة.', try2:'انقر ثلاث مرات بسرعة على زر «تأكيد» الرمادي.', try3:'أخطئ في كلمة المرور مرتين.', try4:'ابقَ 8 ثوانٍ في حقل الهاتف الفارغ.', try5:'انقر على «بلي» ثم «صمتًا» أو Esc.', tReturn:'محاكاة العودة لاحقًا', tOpen:'فتح «بلي» (Alt+Shift+B)', tForget:'مسح ذاكرة «بلي»' }
+  };
+  document.querySelectorAll('[data-t]').forEach(function (el) { UI.fr[el.dataset.t] = el.textContent; });
+  function applyUI() {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = UI[lang][el.dataset.t] || UI.fr[el.dataset.t]; });
+    document.querySelectorAll('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
+  }
+  function t(o) { return o[lang] || o.fr; }
+
+  /* ---------- Application fictive ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+  var f1 = $('f1'), f2 = $('f2'), f3 = $('f3'), pwFails = 0, hadError = false;
+
+  function goStep(n) {
+    [f1, f2, f3].forEach(function (f, i) { f.hidden = i !== n - 1; });
+    ['s1', 's2', 's3'].forEach(function (s, i) { if (i === n - 1) $(s).setAttribute('aria-current', 'step'); else $(s).removeAttribute('aria-current'); });
+    store.set('pli-demo-step', String(n));
+    pli.setContext('step' + n);
+    var first = [null, $('name'), $('password'), $('restart')][n]; if (first) first.focus();
+  }
+  function missing() {
+    var m = [];
+    if (!$('password').value) m.push(t({ fr:'le mot de passe', en:'the password', ar:'كلمة المرور' }));
+    if (!$('terms').checked) m.push(t({ fr:'l’acceptation du règlement', en:'accepting the rules', ar:'الموافقة على النظام' }));
+    return m;
+  }
+  function syncSubmit() { $('submit').setAttribute('aria-disabled', String(missing().length > 0)); }
+
+  f1.addEventListener('submit', function (e) {
+    e.preventDefault();
+    ['name', 'email'].forEach(function (id) { $(id).removeAttribute('aria-invalid'); $(id + '-err').textContent = ''; });
+    if (!f1.checkValidity()) {            // déclenche les événements « invalid » que Pli écoute
+      hadError = true;
+      ['name', 'email'].forEach(function (id) {
+        var el = $(id); if (!el.validity.valid) { el.setAttribute('aria-invalid', 'true'); $(id + '-err').textContent = el.validationMessage; }
+      });
+      f1.querySelector('[aria-invalid="true"]').focus();
+      return;
+    }
+    goStep(2);
+  });
+  f2.addEventListener('input', syncSubmit);
+  f2.addEventListener('change', syncSubmit);
+  f2.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if ($('submit').getAttribute('aria-disabled') === 'true') return;
+    var pw = $('password'), v = pw.value;
+    var ok = v.length >= 8 && /\d/.test(v);
+    pw.setCustomValidity(ok ? '' : t({ fr:'Mot de passe trop faible.', en:'Password too weak.', ar:'كلمة المرور ضعيفة.' }));
+    if (!ok) {
+      pwFails++; hadError = true;
+      pw.setAttribute('aria-invalid', 'true'); $('pw-err').textContent = pw.validationMessage;
+      pw.dispatchEvent(new Event('invalid'));   // même signal que la validation native
+      pw.focus(); return;
+    }
+    pw.removeAttribute('aria-invalid'); $('pw-err').textContent = '';
+    goStep(3);
+    pli.emit('form:success');
+    hadError = false; pwFails = 0;
+  });
+  $('back').addEventListener('click', function () { goStep(1); });
+  $('restart').addEventListener('click', function () { f1.reset(); f2.reset(); syncSubmit(); goStep(1); });
+
+  /* ---------- Règles de Pli pour CETTE application ---------- */
+  function rules() {
+    return [
+      { id:'email-format', on:'field:error', level:'blocker', mood:'concern', maxShows:3,
+        when:function (c, d) { return d.field === 'email'; },
+        text:function (c, d) {
+          var v = d.el.value;
+          if (!v) return t({ fr:'Il me faut votre adresse e-mail pour vous envoyer la confirmation.', en:'I need your email to send the confirmation.', ar:'أحتاج بريدك الإلكتروني لإرسال التأكيد.' });
+          if (v.indexOf('@') < 0) return t({ fr:'Il manque le « @ » dans l’adresse. Exemple : nom@exemple.fr', en:'The address is missing the "@". Example: name@example.com', ar:'ينقص الرمز «@» في العنوان. مثال: name@example.com' });
+          return t({ fr:'L’adresse semble incomplète après le « @ ». Exemple : nom@exemple.fr', en:'The address looks incomplete after the "@". Example: name@example.com', ar:'يبدو العنوان ناقصًا بعد «@». مثال: name@example.com' });
+        },
+        why:function () { return t({ fr:'Le champ e-mail a été refusé quand vous avez cliqué sur Continuer.', en:'The email field was rejected when you clicked Continue.', ar:'رُفض حقل البريد عند الضغط على متابعة.' }); },
+        actions:[{ label:function () { return t({ fr:'Corriger l’adresse', en:'Fix the address', ar:'تصحيح العنوان' }); }, run:function (c, d) { d.el.focus(); d.el.select(); } }] },
+
+      { id:'password-help', on:'field:error', level:'blocker', mood:'concern',
+        when:function (c, d) { return d.field === 'password' && pwFails >= 2; },   // la 1re erreur : le message du formulaire suffit
+        text:function (c, d) {
+          var v = d.el.value, need = [];
+          if (v.length < 8) need.push(t({ fr:(8 - v.length) + ' caractère(s) de plus', en:(8 - v.length) + ' more character(s)', ar:(8 - v.length) + ' حرف إضافي' }));
+          if (!/\d/.test(v)) need.push(t({ fr:'un chiffre', en:'a digit', ar:'رقم واحد' }));
+          return t({ fr:'Deuxième essai refusé. Il manque : ', en:'Second try refused. Missing: ', ar:'رُفضت المحاولة الثانية. ينقص: ' }) + need.join(', ') + '.';
+        },
+        why:function () { return t({ fr:'Le mot de passe a été refusé ' + pwFails + ' fois de suite.', en:'The password was refused ' + pwFails + ' times in a row.', ar:'رُفضت كلمة المرور ' + pwFails + ' مرات متتالية.' }); },
+        actions:[{ label:function () { return t({ fr:'Afficher les règles', en:'Show the rules', ar:'عرض القواعد' }); }, run:function () { $('pw-hint').hidden = false; $('password').focus(); } }] },
+
+      { id:'submit-disabled', on:'user:rageclick', level:'blocker', mood:'concern',
+        when:function (c, d) { return d.el && d.el.id === 'submit' && d.disabled; },
+        text:function () { return t({ fr:'Le bouton reste grisé car il manque : ', en:'The button stays grey because this is missing: ', ar:'يبقى الزر رماديًا لأنه ينقص: ' }) + missing().join(t({ fr:' et ', en:' and ', ar:' و' })) + '.'; },
+        why:function () { return t({ fr:'Vous avez cliqué plusieurs fois de suite sur un bouton inactif.', en:'You clicked an inactive button several times in a row.', ar:'نقرت عدة مرات متتالية على زر غير مفعّل.' }); },
+        actions:[{ label:function () { return t({ fr:'Aller au champ manquant', en:'Go to the missing field', ar:'الانتقال إلى الحقل الناقص' }); }, run:function () { ($('password').value ? $('terms') : $('password')).focus(); } }] },
+
+      { id:'phone-optional', on:'user:idle', level:'hint',
+        when:function (c, d) { return d.field === 'phone'; },
+        text:function () { return t({ fr:'Ce champ est facultatif : vous pouvez le laisser vide.', en:'This field is optional: you can leave it empty.', ar:'هذا الحقل اختياري: يمكنك تركه فارغًا.' }); },
+        why:function () { return t({ fr:'Vous êtes resté un moment sur le champ téléphone sans rien saisir.', en:'You stayed a while on the phone field without typing.', ar:'بقيت مدة في حقل الهاتف دون كتابة.' }); },
+        actions:[{ label:function () { return t({ fr:'Passer au suivant', en:'Skip to next', ar:'الانتقال للتالي' }); }, run:function () { $('terms').focus(); } }] },
+
+      { id:'resume', on:'app:return', level:'hint', maxShows:1,
+        when:function (c, d) { return d.step > 1; },
+        text:function (c, d) { return t({ fr:'Vous en étiez à l’étape ' + d.step + '. J’ai gardé la page cornée : on reprend là ?', en:'You were at step ' + d.step + '. I kept the page folded: pick up there?', ar:'كنت في الخطوة ' + d.step + '. احتفظت بالصفحة مطوية: هل نكمل من هناك؟' }); },
+        why:function () { return t({ fr:'Vous avez quitté le formulaire en cours de route.', en:'You left the form halfway.', ar:'غادرت الاستمارة قبل إكمالها.' }); },
+        actions:[{ label:function () { return t({ fr:'Reprendre', en:'Resume', ar:'متابعة' }); }, run:function (c, d) { goStep(d.step); } }] },
+
+      { id:'praise', on:'form:success', level:'praise', mood:'happy',
+        when:function () { return hadError; },
+        text:function () { return t({ fr:'C’est envoyé. Bien joué malgré les détours !', en:'Sent. Well done despite the detours!', ar:'تم الإرسال. أحسنت رغم العقبات!' }); } },
+
+      /* Aide à la demande (quand on clique sur Pli) */
+      { id:'ask-email', on:'ask', context:'step1',
+        label:function () { return t({ fr:'Pourquoi mon e-mail ?', en:'Why my email?', ar:'لماذا بريدي الإلكتروني؟' }); },
+        text:function () { return t({ fr:'Uniquement pour la confirmation et le rappel la veille de l’atelier. Pas de publicité.', en:'Only for the confirmation and a reminder the day before. No ads.', ar:'فقط للتأكيد والتذكير قبل الورشة بيوم. بلا إعلانات.' }); } },
+      { id:'ask-password', on:'ask', context:'step2',
+        label:function () { return t({ fr:'Quel mot de passe choisir ?', en:'Which password should I pick?', ar:'أي كلمة مرور أختار؟' }); },
+        text:function () { return t({ fr:'8 caractères minimum avec un chiffre. Astuce : trois mots au hasard et un nombre, par exemple « lampe-sable-orage-42 ».', en:'At least 8 characters with a digit. Tip: three random words and a number, e.g. "lamp-sand-storm-42".', ar:'8 أحرف على الأقل مع رقم. نصيحة: ثلاث كلمات عشوائية ورقم، مثل «lamp-sand-storm-42».' }); } },
+      { id:'ask-video', on:'ask',
+        label:function () { return t({ fr:'Me montrer une vidéo (9 s)', en:'Show me a video (9 s)', ar:'أرني فيديو (9 ثوانٍ)' }); },
+        text:function () { return t({ fr:'Je peux devenir un écran : voici comment tester Linux en trois étapes.', en:'I can turn into a screen: here is how to try Linux in three steps.', ar:'يمكنني أن أصبح شاشة: إليك كيف تجرّب لينكس في ثلاث خطوات.' }); },
+        video:{ src:'media/linux-3-etapes.webm', captions:'media/linux-3-etapes.fr.vtt', title:'Tester Linux en 3 étapes', lang:'fr', captionsLabel:'Français' } },
+      { id:'ask-quiet', on:'ask',
+        label:function () { return t({ fr:'Comment te faire taire ?', en:'How do I make you quiet?', ar:'كيف أجعلك تصمت؟' }); },
+        text:function () { return t({ fr:'Cliquez sur « Chut » ou appuyez sur Échap : je me replie dans le coin. Les réglages permettent de ne jamais parler de moi-même.', en:'Click "Hush" or press Esc: I fold back into the corner. Settings let me never speak on my own.', ar:'انقر «صمتًا» أو اضغط Esc: أنطوي في الزاوية. ومن الإعدادات يمكن منعي من الكلام تلقائيًا.' }); } }
+    ];
+  }
+
+  /* ---------- Branchement ---------- */
+  var log = $('log');
+  function onEvent(type, d) {
+    var txt = typeof d === 'object' && d ? (d.rule || d.type || '') + (d.text ? ' — « ' + d.text + ' »' : d.detail ? ' (' + d.detail + ')' : '') : (d == null ? '' : String(d));
+    var li = document.createElement('li'); var b = document.createElement('b'); b.textContent = type; li.appendChild(b); li.appendChild(document.createTextNode(' ' + txt));
+    log.insertBefore(li, log.firstChild);
+    while (log.children.length > 60) log.removeChild(log.lastChild);
+  }
+  var pli;
+  function boot() {
+    if (pli) pli.destroy();
+    var cfg = { lang: lang, name: lang === 'ar' ? 'بلي' : 'Pli', rules: rules(), idleDelay: 8000, onEvent: onEvent };
+    var morph = +new URLSearchParams(location.search).get('morph');   // ?morph=900 : transformation accélérée (tests)
+    if (morph) cfg.morphMs = morph;
+    pli = Pli.create(cfg);
+    var step = [f1, f2, f3].findIndex(function (f) { return !f.hidden; }) + 1;
+    pli.setContext('step' + step);
+    window.pli = pli;
+  }
+  document.querySelectorAll('[data-lang]').forEach(function (b) {
+    b.addEventListener('click', function () { lang = b.dataset.lang; store.set('pli-demo-lang', lang); applyUI(); boot(); });
+  });
+  $('t-return').addEventListener('click', function () {
+    var step = Number(store.get('pli-demo-step') || 1);
+    if (step < 2 || step > 2) step = 2;   // démo : on simule un abandon à l'étape 2
+    f1.hidden = false; f2.hidden = true; f3.hidden = true; pli.setContext('step1');
+    pli.emit('app:return', { step: step });
+  });
+  $('t-open').addEventListener('click', function () { pli.open(); });
+  $('t-forget').addEventListener('click', function () { pli.forget(); log.innerHTML = ''; onEvent('forget', ''); });
+
+  applyUI();
+  syncSubmit();
+  boot();
+})();
+</script>
+</body>
+</html>

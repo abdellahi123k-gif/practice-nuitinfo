@@ -1,0 +1,17 @@
+{
+  "name": "mascotte-pli",
+  "version": "0.11.0",
+  "description": "Pli, mascotte d'interface contextuelle et discrète (Nuit de l'Info 2026)",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "npm --prefix .. run dev -- --open /mascotte-pli/demo/index.html",
+    "test": "node tests/e2e.js",
+    "build": "node scripts/build-standalone.js",
+    "test:repetition": "node tests/repetition.e2e.js",
+    "make:video": "node scripts/make-demo-video.js"
+  },
+  "devDependencies": {
+    "puppeteer": "^23.0.0"
+  }
+}

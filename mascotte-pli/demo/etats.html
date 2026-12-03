@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Pli — ses états</title>
+<style>
+body{margin:0;padding:28px;background:#F4EFE4;font:15px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;color:#1D1D1B}
+h1{font-size:22px;margin:0 0 4px}p.lead{margin:0 0 20px;color:#5B5A55;max-width:680px}
+.grid{display:grid;grid-template-columns:repeat(4,220px);gap:18px}
+figure{margin:0;background:#FFFDF7;border:1px solid #D9CFBC;border-radius:14px;height:290px;position:relative;overflow:hidden}
+figure::after{content:"";position:absolute;left:0;right:0;bottom:0;height:10px;background:#EFE7D6;border-top:1px solid #D9CFBC}
+figcaption{position:absolute;top:12px;inset-inline-start:14px;font-weight:700;z-index:1}
+figcaption span{display:block;font-weight:400;color:#5B5A55;font-size:13px;max-width:190px}
+/* la planche montre Pli à l'arrêt, centré, plus grand que dans l'application */
+.pli-root{position:absolute!important;left:0;right:0;bottom:10px!important;height:100%!important;z-index:2}
+.pli-root .pli-launcher{left:50%!important;width:118px!important;height:195px!important;margin-left:-59px}
+</style></head><body>
+<h1>Pli — ses états</h1><p class="lead">Un petit feuillet au coin corné, debout sur deux jambes, coiffé d'un chapeau de papier. Il marche en bas de l'écran jusqu'au champ dont il parle ; quand on lui demande le silence, il s'adosse au bord, chapeau sur les yeux.</p>
+<div class="grid" id="g"></div>
+<script src="../pli.js"></script>
+<script>
+var st=[['welcome','Accueil','Coup de chapeau, une seule fois, à la première visite'],['idle','Repos','Debout, une main de chaque côté'],['notice','Signal','Il soulève son chapeau : un conseil attend'],['talk','Parole','La main présente la bulle'],['concern','Inquiet','Il retient son chapeau à deux mains'],['happy','Content','Coup de chapeau et petit saut'],['sleep','Veille','« Chut » : adossé au bord, mains sur le ventre, chapeau sur les yeux'],['think','Réflexion','Une vidéo se charge : main au chapeau, regard en l’air']];
+var s=document.createElement('style');s.textContent=Pli.css;document.head.appendChild(s);
+st.forEach(function(x){var f=document.createElement('figure');f.innerHTML='<figcaption>'+x[1]+'<span>'+x[2]+'</span></figcaption><div class="pli-root" data-state="'+x[0]+'" data-pending="0" data-home="right"><div class="pli-launcher">'+Pli.svg+'</div></div>';document.getElementById('g').appendChild(f);});
+</script></body></html>
