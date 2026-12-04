@@ -3,7 +3,7 @@
 export type PliLevel = 'blocker' | 'hint' | 'praise'
 export type PliMood = 'concern' | 'happy'
 export type PliState = 'idle' | 'notice' | 'talk' | 'concern' | 'happy' | 'sleep' | 'welcome' | 'think' | 'ready' | 'display'
-export type PliFrequency = 'normal' | 'discreet' | 'silent'
+export type PliFrequency = 'chatty' | 'normal' | 'discreet' | 'silent'
 export type PliMute = '15' | 'session' | 'forever'
 
 export interface PliContext {
@@ -125,19 +125,26 @@ export interface PliOptions {
   glance?: number
   /** Soulever le coin ouvre, le rabattre fait taire (défaut : true). */
   gestures?: boolean
-  /** Durée (ms) de la transformation papier ↔ écran en cailloux de lumière. Défaut : 5200. */
+  /** Durée (ms) de la transformation papier ↔ écran en cailloux de lumière (le retour prend 70 % de ce temps). Défaut : 3600. */
   morphMs?: number
+  /** Au repos, Pli se poste au sol là où il ne cache aucun texte : chez lui si la place est libre, sinon la place libre
+   *  la plus proche, sinon en petit, sinon reculé hors du bord (seule une bande de 24 px dépasse). Défaut : false. */
+  avoidText?: boolean
   onEvent?: (type: string, detail: unknown) => void
 }
 
 export interface PliStats {
-  [key: string]: number | string
+  [key: string]: unknown
   said: number
   actionRate: number
   rejectRate: number
   spokenThisSession: number
   budget: number
   frequency: PliFrequency
+  retro: boolean
+  mini: boolean
+  /** Place choisie au repos (option avoidText) : mode '' (au sol), 'compact' ou 'peek' (reculé hors du bord). */
+  place: { x: number; covered: number; mode: '' | 'compact' | 'peek' } | null
 }
 
 export interface PliInstance {
@@ -152,6 +159,18 @@ export interface PliInstance {
   isMuted(): boolean
   setFrequency(f: PliFrequency): void
   getFrequency(): PliFrequency
+  /** « Mode d'antan » : à chaque nouvel écran (setContext), Pli propose son aide, comme les assistants d'autrefois. */
+  setRetro(on: boolean): void
+  isRetro(): boolean
+  /** « Me faire tout petit » : Pli rétrécit et ne dit plus que les erreurs (le reste devient un signal). Gardé. */
+  minimize(on?: boolean): void
+  restore(): void
+  isMinimized(): boolean
+  setTheme(theme: 'light' | 'dark' | 'auto'): void
+  /** L'application met ses animations en pause : Pli aussi (et reprend avec false). */
+  pause(on?: boolean): void
+  /** Option avoidText : revoit tout de suite sa place au repos. Renvoie true s'il bouge. */
+  relocate(): boolean
   addRules(rules: PliRule[]): void
   forget(): void
   stats(): PliStats

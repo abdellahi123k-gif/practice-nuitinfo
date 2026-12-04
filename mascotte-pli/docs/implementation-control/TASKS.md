@@ -27,6 +27,6 @@ Statuts : `À FAIRE` · `EN COURS` · `ATTENTE VALIDATION` (spécification soumi
 
 ## Ajout : T-10 (identité visuelle papier / numérique)
 
-| T-10 | Refonte visuelle de Pli : mode papier monochrome, mode numérique « petit appareil noir », menu écrit à la main (absorbe T-04) | ATTENTE VALIDATION | — | REQUIREMENTS.md §T-10 ; proposals/T-10-identite-visuelle.html |
+| T-10 | Refonte visuelle de Pli : mode papier monochrome, mode numérique « petit appareil noir », menu écrit à la main (absorbe T-04) | IMPLÉMENTÉ (tests automatiques verts) — QA indépendante à faire | v0.12.0 | REQUIREMENTS.md §T-10 ; proposals/T-10-identite-visuelle.html ; TEST-REPORT.md (v0.12.0) |
 
 Remarque : l'identifiant T-07 est utilisé deux fois (NVDA dans le tableau principal, transformation filmée dans l'ajout). À renommer lors de la prochaine mise à jour : NVDA → T-07a ou un nouvel identifiant.

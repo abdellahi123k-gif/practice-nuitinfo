@@ -167,3 +167,35 @@ Statuts : `OPEN` · `INVESTIGATING` · `FIXED` · `RETESTING` · `VERIFIED`. Un 
 - **Constaté** : à 1366 × 768, l'écran fait 223 px ; « Tester Linux en 3 étapes » passait sur trois lignes.
 - **Correction** : `.pli-bubble[data-free] .pli-name` sur une ligne, avec points de suspension.
 - **Statut** : `FIXED` (non recapturé après la correction).
+
+## Mise à jour v0.12.0 (T-10, option A)
+
+- **BUG-014** (pieds et casquette sous l'écran) : `OBSOLETE`. Dans l'option A, Pli garde tout son corps à sa place ; il n'y a plus de pieds sous l'écran.
+- **BUG-020** (téléphone sans place vide) : `FIXED` (à confirmer par QA). Repli en fenêtre modale dans l'écran, croix de 44 px, Échap ; vérifié à 390 × 844 et 360 × 740.
+- **BUG-016** (pas de « trou » au retour) : inchangé, `OPEN` (séquence de retour à revoir si l'équipe le demande).
+
+## BUG-021 : fermer pendant la marche d'approche laisse la bulle invisible
+
+- **Constat** : `showVideo()` puis `closeVideo()` avant la fin de la marche : la classe `pli-assembling` restait (opacité 0) ; l'écran suivant, même en mouvement réduit, était invisible.
+- **Cause** : la classe n'était retirée qu'à la fin de la transformation, jamais si l'écran disparaissait avant.
+- **Correction** : `teardownScreen()` la retire.
+- **Statut** : `FIXED` ; tests « demandes répétées » et « mouvement réduit » verts.
+
+## BUG-022 : à 1366 px, Pli s'arrête sur le texte du journal « Coulisses »
+
+- **Constat** : Pli se plaçait à droite du panneau, le plus près de chez lui ; le journal s'allonge pendant la transformation et passait sous lui (4 218 px² de texte cachés).
+- **Correction** : `approach()` choisit d'abord le côté sans texte, puis le côté le plus dégagé au-dessus de Pli (`headroom`), puis le plus proche.
+- **Statut** : `FIXED` ; 0 px² de texte caché à 1200, 1366 et 1920 (mesuré après construction).
+
+## Mise à jour v0.13.0 : transformation alignée sur le storyboard (3 décembre au soir)
+
+Source : `references/T07-STORYBOARD-PARTICULES.md` (collé de nouveau par l'utilisateur). Seul le moteur de `shatter()` / `buildMorph()` change ; l'option A (Pli à sa taille, panneau séparé) est gardée.
+
+- **Couleurs** : papier → or en 18 % du vol, puis or → cyan jusqu'à 85 % (`RAMP`, `PAPER_TO`) ; avant le départ, les cailloux ont la couleur du papier. Au retour, l'inverse.
+- **Couplage** : départs et arrivées triés selon `0,55·x + 0,45·y` dans leur boîte, le i-ème départ va à la i-ème arrivée (flux ordonné).
+- **Temps** : départ `0,063 + 0,167·(distance au bord)` (bords d'abord) ; arrivée `0,439 + 0,293·(distance au bord de la cible)` (contour d'abord, puis vers le centre) ; vol ≥ 0,188 (≈ 0,9 s). Taille 2,6 à 5 px.
+- **BUG-019** : la plaque se révèle en anneau de p = 0,73 à 0,84, après les arrivées du contour ; les cailloux posés et recouverts par l'anneau disparaissent. Statut : `FIXED` (calage par la formule du storyboard, pas image par image).
+- **BUG-012** : 12 racines vertes qui partent des bords (gauche, droite, bas, haut hors du coin corné) ; elles poussent de p = 0,75 à 0,88, puis restent à 30 % pendant une vidéo (même dessin en CSS, `MORPH.veins`, `.pli-screen[data-media]`), 14 % pour un autre contenu. Statut : `FIXED`.
+- **BUG-016** : au retour, seule l'image se replie en ligne (`crtAnim` sur le contenu, plus sur toute la bulle) ; la plaque reste, puis un trou s'ouvre du centre vers les bords et libère les cailloux, le centre d'abord. Statut : `FIXED` (vérifié par captures en temps réel avec `?morph=20000`). Écart gardé : les cailloux rentrent vers Pli, à sa place (option A), pas vers un coin fixe.
+- **Performance** (Chrome sans tête, rendu logiciel, 1366 × 800) : 43 à 44 ms par image contre 60 ms avant (moins de cailloux visibles grâce à l'anneau).
+- **Outillage** : l'horloge virtuelle (`evidence/capture-t07-horloge-virtuelle.js`) place maintenant le panneau hors de l'écran (marche d'approche) ; pour le panneau final et le retour, capturer en temps réel avec `?morph=20000`.

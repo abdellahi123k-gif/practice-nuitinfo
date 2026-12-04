@@ -20,7 +20,9 @@
       assistant: 'assistant', pending: function (n) { return n === 1 ? '1 conseil en attente' : n + ' conseils en attente'; },
       asleep: 'en veille', close: 'Fermer', hush: 'Chut', notUseful: 'Pas utile', why: 'Pourquoi je dis ça ?',
       settings: 'Réglages', back: 'Retour', freq: 'Quand puis-je parler ?',
-      freqNormal: 'Quand vous semblez bloqué', freqDiscreet: 'Seulement en cas d’erreur', freqSilent: 'Jamais de moi-même',
+      freqNormal: 'Quand vous semblez bloqué', freqDiscreet: 'Seulement en cas d’erreur', freqSilent: 'Jamais de moi-même', freqChatty: 'Dès que je peux aider',
+      retro: 'Mode d’antan : je propose mon aide à chaque nouvelle étape, comme les assistants d’autrefois', mini: 'Me faire tout petit', grow: 'Agrandir', shrink: 'Réduire',
+      retroOffer: function (t) { return 'On dirait que vous visitez « ' + t + ' ». Voulez-vous de l’aide ?'; }, retroYes: 'Oui, montrez-moi', retroNo: 'Non merci',
       hushFor: 'Me taire pendant…', h15: '15 minutes', hSession: 'cette session', hForever: 'jusqu’à ce que vous me rappeliez',
       wake: 'Réveiller', sleeping: 'Je suis en veille. Cliquez pour me réveiller.', motion: 'Animations', motionOn: 'Activées', motionOff: 'Désactivées',
       forget: 'Oublier mes préférences', nothing: 'Rien à signaler. Je reste là si besoin.', hushed: 'D’accord, je me tais.',
@@ -34,7 +36,9 @@
       assistant: 'assistant', pending: function (n) { return n === 1 ? '1 tip waiting' : n + ' tips waiting'; },
       asleep: 'asleep', close: 'Close', hush: 'Hush', notUseful: 'Not helpful', why: 'Why am I saying this?',
       settings: 'Settings', back: 'Back', freq: 'When may I speak?',
-      freqNormal: 'When you seem stuck', freqDiscreet: 'Only on errors', freqSilent: 'Never on my own',
+      freqNormal: 'When you seem stuck', freqDiscreet: 'Only on errors', freqSilent: 'Never on my own', freqChatty: 'Whenever I can help',
+      retro: 'Old-school mode: I offer help at every new step, like the assistants of the past', mini: 'Make me small', grow: 'Enlarge', shrink: 'Shrink',
+      retroOffer: function (t) { return 'It looks like you are visiting “' + t + '”. Would you like help?'; }, retroYes: 'Yes, show me', retroNo: 'No thanks',
       hushFor: 'Stay quiet for…', h15: '15 minutes', hSession: 'this session', hForever: 'until you call me',
       wake: 'Wake up', sleeping: 'I am asleep. Click to wake me.', motion: 'Animations', motionOn: 'On', motionOff: 'Off',
       forget: 'Forget my preferences', nothing: 'All good. I’m here if you need me.', hushed: 'Okay, going quiet.',
@@ -48,7 +52,9 @@
       assistant: 'مساعد', pending: function (n) { return n === 1 ? 'نصيحة واحدة في الانتظار' : n + ' نصائح في الانتظار'; },
       asleep: 'في وضع السكون', close: 'إغلاق', hush: 'صمتًا', notUseful: 'غير مفيد', why: 'لماذا أقول هذا؟',
       settings: 'الإعدادات', back: 'رجوع', freq: 'متى يمكنني التحدث؟',
-      freqNormal: 'عندما تبدو متعثرًا', freqDiscreet: 'عند الأخطاء فقط', freqSilent: 'لا أتحدث من تلقاء نفسي',
+      freqNormal: 'عندما تبدو متعثرًا', freqDiscreet: 'عند الأخطاء فقط', freqSilent: 'لا أتحدث من تلقاء نفسي', freqChatty: 'كلما استطعت المساعدة',
+      retro: 'وضع الزمن القديم: أعرض مساعدتي عند كل خطوة جديدة، كمساعدي الأمس', mini: 'صغّرني', grow: 'تكبير', shrink: 'تصغير',
+      retroOffer: function (t) { return 'يبدو أنك تزور «' + t + '». هل تريد مساعدة؟'; }, retroYes: 'نعم، أرني', retroNo: 'لا، شكرًا',
       hushFor: 'الصمت لمدة…', h15: '15 دقيقة', hSession: 'هذه الجلسة', hForever: 'حتى تناديني',
       wake: 'إيقاظ', sleeping: 'أنا في وضع السكون. انقر لإيقاظي.', motion: 'الحركة', motionOn: 'مفعّلة', motionOff: 'معطّلة',
       forget: 'نسيان تفضيلاتي', nothing: 'لا شيء يستدعي التنبيه. أنا هنا عند الحاجة.', hushed: 'حسنًا، سألتزم الصمت.',
@@ -60,7 +66,9 @@
     }
   };
 
-  var FREQ = { normal: { budget: 3, levels: ['blocker', 'hint'] }, discreet: { budget: 1, levels: ['blocker'] }, silent: { budget: 0, levels: [] } };
+  var FREQ = { normal: { budget: 3, levels: ['blocker', 'hint'] }, discreet: { budget: 1, levels: ['blocker'] }, silent: { budget: 0, levels: [] },
+    chatty: { budget: 6, levels: ['blocker', 'hint'], direct: true },          // Bavard : plus de messages, astuces dites tout de suite
+    retro: { budget: 10, levels: ['blocker', 'hint'], direct: true } };        // mode d'antan (option, désactivé par défaut) : réglage à part
 
   /* ------------------------------------------------------------------ */
   /* Dessin : Pli est un petit feuillet de papier au coin corné, debout  */
@@ -220,29 +228,47 @@
     // la poussière fine : elle suit un caillou de la page, un peu en retard, et s'éteint en arrivant
     var dust = [];
     for (k = 0; k < 220; k++) dust.push({ k: k, lead: Math.floor(rnd() * 140), lag: 0.04 + rnd() * 0.16, off: [(rnd() - 0.5) * 9, (rnd() - 0.5) * 9], size: 0.7 + rnd() * 0.9, j: rnd() });
-    // les circuits de l'écran : des pistes à angle droit terminées par un point
-    var circ = [];
-    for (k = 0; k < 9; k++) {
-      var x0 = rnd() < 0.5 ? 0.06 : 0.94, y0 = 0.5 + rnd() * 0.42, x1 = 0.2 + rnd() * 0.6, y1 = Math.max(0.46, Math.min(0.94, y0 + (rnd() - 0.5) * 0.4));
-      circ.push([[x0, y0], [x1, y0], [x1, y1], [x1 + (x0 < 0.5 ? 0.08 : -0.08), y1]]);
-    }
+    // les racines électroniques (storyboard, image 6) : 12 pistes à angle droit qui partent des bords de la plaque
+    // (gauche, droite, bas, haut hors du coin corné) et s'enfoncent vers l'intérieur, terminées par un point
+    var circ = [], sides = ['l', 'r', 'b', 'l', 'r', 'b', 't', 'l', 'r', 'b', 't', 'b'];
+    sides.forEach(function (sd) {
+      var a = 0.12 + rnd() * 0.76, d1 = 0.14 + rnd() * 0.16, d2 = 0.1 + rnd() * 0.14, side = rnd() < 0.5 ? -1 : 1, pts;
+      if (sd === 'l' || sd === 'r') {
+        var x0 = sd === 'l' ? 0 : 1, s = sd === 'l' ? 1 : -1, xa = x0 + s * d1, ya = Math.max(0.08, Math.min(0.92, a + side * d2));
+        pts = [[x0, a], [xa, a], [xa, ya], [xa + s * 0.07, ya]];
+      } else {
+        var y0 = sd === 't' ? 0 : 1, t = sd === 't' ? 1 : -1, xb = sd === 't' ? 0.08 + rnd() * 0.55 : a, yb = y0 + t * d1, xc = Math.max(0.06, Math.min(0.94, xb + side * d2));
+        pts = [[xb, y0], [xb, yb], [xc, yb], [xc, yb + t * 0.07]];
+      }
+      circ.push(pts);
+    });
     // la nuée dense du storyboard : ~4 700 cailloux sur ordinateur (~1 500 sur mobile), chacun issu d'un point de la feuille.
     // Les cailloux au bord de la feuille partent les premiers ; un sur cinq dessine le contour de l'écran à l'arrivée.
+    // Rayon de 2,6 à 5 px (storyboard) ; le couplage départ → arrivée est fait dans shatter(), par tri.
     var grains = [];
     for (k = 0; k < 4700; k++) {
       var gu = halton(k + 11, 2), gv = halton(k + 11, 3);
       var contour = k % 5 === 0;
       grains.push({ k: k, s: [gu, gv], sd: Math.min(1, 2 * Math.min(gu, 1 - gu, gv, 1 - gv)), edge: contour ? halton(k + 1, 5) : null,
         d: contour ? null : [0.05 + halton(k + 1, 7) * 0.9, 0.08 + halton(k + 1, 11) * 0.84],
-        size: 1.3 + Math.pow(rnd(), 1.2) * 1.5, shape: shape(), rot: rnd() * 6.2832, spin: (rnd() - 0.5) * 4,
+        size: 2.6 + Math.pow(rnd(), 1.2) * 2.4, shape: shape(), rot: rnd() * 6.2832, spin: (rnd() - 0.5) * 4,
         j: rnd(), j2: rnd(), arc: rnd() - 0.5, wob: rnd() - 0.5, halo: k % 4 === 0, trail: k % 8 === 0 });
     }
-    return { peb: peb, dust: dust, circ: circ, grains: grains };
+    // Les mêmes racines pour la CSS de l'écran allumé (elles restent à 30 % pendant une vidéo) : un SVG étiré sur la plaque.
+    var veins = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">' + circ.map(function (c) {
+      var e = c[c.length - 1];
+      return '<polyline points="' + c.map(function (q) { return (q[0] * 100).toFixed(1) + ',' + (q[1] * 100).toFixed(1); }).join(' ') +
+        '" fill="none" stroke="#3BE38A" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linecap="round"/>' +
+        '<circle cx="' + (e[0] * 100).toFixed(1) + '" cy="' + (e[1] * 100).toFixed(1) + '" r="1" fill="#3BE38A"/>';
+    }).join('') + '</svg>';
+    return { peb: peb, dust: dust, circ: circ, grains: grains, veins: 'url("data:image/svg+xml,' + encodeURIComponent(veins).replace(/'/g, '%27') + '")' };
   }
   var MORPH = buildMorph();
-  var MORPH_MAX = { page: 230, hat: 40, eyes: 30, limb: 100, dust: 220, grain: 4700 }, MORPH_SMALL = { page: 140, hat: 26, eyes: 20, limb: 60, dust: 120, grain: 1500 };   // moins de particules sur petit écran
-  // Couleurs du storyboard : or #E8B54A au départ, cyan #35E3E0 en vol et à l'arrivée ; le bleu électrique n'est plus utilisé.
-  var RAMP = [[0, [232, 181, 74]], [0.5, [242, 196, 96]], [0.85, [53, 227, 224]], [1, [53, 227, 224]]];
+  var MORPH_MAX = { page: 230, hat: 40, eyes: 30, limb: 100, dust: 220, grain: 2600 }, MORPH_SMALL = { page: 140, hat: 26, eyes: 20, limb: 60, dust: 120, grain: 900 };   // moins de particules sur petit écran (la nuée en garde 4 700 en réserve)
+  // Couleurs du storyboard : papier → or #E8B54A en 18 % du vol (fait dans shatter), puis or → cyan #35E3E0 jusqu'à 85 % du vol.
+  // Le bleu électrique n'est plus utilisé.
+  var RAMP = [[0, [232, 181, 74]], [0.18, [232, 181, 74]], [0.85, [53, 227, 224]], [1, [53, 227, 224]]];
+  var PAPER_TO = 0.18;
   var RAMP_BLUE = [0.86, [96, 168, 255]];
   var GREEN = [59, 227, 138];   // pistes de la plaque (#3BE38A)
   // Bord de feuille coupé à la main : un polygone fixe (au plus 1,2 px d'écart), coin supérieur corné de 26 px
@@ -427,6 +453,10 @@
     '.pli-bubble:is([data-phase="glow"],[data-phase="screen"],[data-phase="unscreen"]) .pli-fx{--pli-r:150%}',
     '.pli-bubble:is([data-phase="glow"],[data-phase="unscreen"]) .pli-fx::after{opacity:1}',   /* les pixels apparaissent (ou se défont) */
     '.pli-bubble[data-phase="screen"] .pli-fx::after{opacity:.1}',
+    // panneau numérique : la grille cède la place aux racines vertes de la transformation, qui restent à 30 % pendant une vidéo
+    '.pli-bubble[data-free] .pli-fx::after{background-image:' + MORPH.veins + ';background-size:100% 100%}',
+    '.pli-bubble[data-free]:is([data-phase="screen"],[data-phase="unscreen"]) .pli-fx::after{opacity:.14}',
+    '.pli-bubble[data-free]:is([data-phase="screen"],[data-phase="unscreen"]):has(.pli-screen[data-media]) .pli-fx::after{opacity:.3}',
     /* la ligne lumineuse balaie la page à l'aller, la remonte au retour */
     '.pli-scan{position:absolute;left:0;right:0;top:-30%;height:30%;opacity:0;background:linear-gradient(to bottom,transparent,var(--pli-glow-soft) 70%,var(--pli-glow) 97%,transparent)}',
     '.pli-root.pli-motion .pli-bubble[data-phase="glow"] .pli-scan{animation:pli-scan .55s ease-in-out}',
@@ -460,7 +490,7 @@
     /* ===== Cailloux de lumière : un seul <canvas> temporaire au-dessus de la page, retiré à la fin ===== */
     '.pli-shards{position:fixed;pointer-events:none;z-index:3}',
     /* pendant l'assemblage, la vraie tablette attend, invisible mais déjà là (le focus peut y entrer) */
-    '.pli-bubble.pli-assembling{opacity:0!important;transition:none!important}',
+    '.pli-bubble.pli-assembling{opacity:0!important;visibility:hidden!important;transition:none!important}.pli-bubble.pli-assembling .pli-x{visibility:visible!important;opacity:0}',
     /* pendant l'assemblage, un clic ne traverse pas jusqu'à la page et ne déclenche rien d'invisible ; seule la croix ferme */
     '.pli-bubble.pli-assembling *{pointer-events:none!important}.pli-bubble.pli-assembling .pli-x{pointer-events:auto!important}',
     '.pli-root.pli-snap .pli-launcher *{transition:none!important}',
@@ -515,6 +545,8 @@
     '.pli-sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}',
     '@media (prefers-reduced-motion:reduce){.pli-root *{animation:none!important;transition:none!important}}',
     /* thème sombre « papier à la lampe » : theme:"dark", ou theme:"auto" qui suit le système */
+    /* réduit : Pli garde sa forme, en plus petit (zoom : sa vraie taille compte pour la marche et les placements) */
+    '.pli-root:is([data-mini],[data-compact]) .pli-launcher{zoom:.62}',
     '.pli-root[data-theme="dark"]{--pli-back:#5A5853;--pli-back-hi:#686660;--pli-back-lo:#46443F;--pli-hole:#1E2128;--pli-hole-line:#6A6863;--pli-line:#ECEAE4;--pli-eye:#FFFFFF;--pli-ink:#EFEDE8;--pli-bubble:#25282F;--pli-muted:#BDBAB2;--pli-accent:#ECEAE4;--pli-on-accent:#1A1A1A;--pli-btn-bg:transparent;--pli-hover:rgba(255,255,255,.07);--pli-sep:rgba(255,255,255,.14);--pli-why-line:#5A5852;--pli-fiber:#85837C;--pli-hat:#686660;--pli-hat-print:#8D8B84;--pli-age:#000;--pli-ink-line:#A9A7A0;--pli-margin:rgba(255,255,255,.12);--pli-age-soft:rgba(0,0,0,.3);--pli-wave:rgba(255,255,255,.5);--pli-rule:rgba(255,255,255,.05)}',
     '@media (prefers-color-scheme:dark){.pli-root[data-theme="auto"]{--pli-back:#5A5853;--pli-back-hi:#686660;--pli-back-lo:#46443F;--pli-hole:#1E2128;--pli-hole-line:#6A6863;--pli-line:#ECEAE4;--pli-eye:#FFFFFF;--pli-ink:#EFEDE8;--pli-bubble:#25282F;--pli-muted:#BDBAB2;--pli-accent:#ECEAE4;--pli-on-accent:#1A1A1A;--pli-btn-bg:transparent;--pli-hover:rgba(255,255,255,.07);--pli-sep:rgba(255,255,255,.14);--pli-why-line:#5A5852;--pli-fiber:#85837C;--pli-hat:#686660;--pli-hat-print:#8D8B84;--pli-age:#000;--pli-ink-line:#A9A7A0;--pli-margin:rgba(255,255,255,.12);--pli-age-soft:rgba(0,0,0,.3);--pli-wave:rgba(255,255,255,.5);--pli-rule:rgba(255,255,255,.05)}}',
     /* contraste renforcé demandé par le système */
@@ -669,7 +701,9 @@
       bookmark: true,               // garde votre place : propose d'y revenir au retour (SPA)
       glance: 3500,                 // ms : pour une astuce, Pli regarde d'abord le champ en silence (0 = parler directement)
       gestures: true,               // tirer le coin vers l'intérieur ouvre, le rabattre fait taire
-      morphMs: 5200,                // ms : durée de la transformation papier ↔ écran (cailloux de lumière)
+      debug: false,                 // 'fps' : mesure de la transformation (compteur en coin, window.__pliPerf) ; aussi ?debug=fps dans l'adresse
+      morphMs: 3600,                // ms : durée de la transformation papier → écran (cailloux de lumière) ; le retour prend 70 % de ce temps
+      avoidText: false,             // au repos, Pli se poste au sol là où il ne cache aucun texte (pages qui changent sous lui)
       onEvent: null                 // journal (démo, analytics)
     }, options || {});
 
@@ -715,7 +749,9 @@
     // Annonce aux lecteurs d'écran : on vide puis on remplit, sinon un texte identique n'est pas relu.
     function announce(text) { live.textContent = ''; setTimeout(function () { live.textContent = text; }, 60); }
     function persist() { store.save(); }
-    function motionOK() { return !reduced.matches && L.motion !== false; }
+    var hostPaused = false;          // l'application met ses animations en pause (ex. touche P du musée) : Pli aussi
+    function motionOK() { return !reduced.matches && L.motion !== false && !hostPaused; }
+    function freq() { return L.retro ? FREQ.retro : (FREQ[L.freq] || FREQ.normal); }   // le mode d'antan, quand il est activé, prime sur la fréquence
     function syncMotion() { root.classList.toggle('pli-motion', motionOK()); }
     function isMuted() { return !!(L.mutedUntil && (L.mutedUntil === 'forever' || L.mutedUntil > now())) || !!S.muted; }
 
@@ -793,6 +829,7 @@
     }
     // Se placer sous le champ concerné, en faisant le moins de pas possible.
     function walkToEl(el, done) {
+      if (L.mini) { if (done) done(); return; }   // réduit : il reste dans son coin
       var r = el.getBoundingClientRect(), w = charW();
       if (!r.width && !r.height) { if (done) done(); return; }
       var x = r.width > w ? Math.max(r.left, Math.min(posX, r.right - w)) : r.left + r.width / 2 - w / 2;
@@ -802,9 +839,98 @@
       clearTimeout(homeTimer);
       homeTimer = setTimeout(function () {
         if (bubbleOpen() || glanceTip || drag) return;
-        if (isMuted()) walkTo(edgeX(), function () { setState('sleep'); });
-        else walkTo(homeX());
+        walkTo(restX(), isMuted() ? function () { setState('sleep'); } : null);
       }, delay || 0);
+    }
+    /* --- Une place sans texte (option avoidText) : au repos, Pli ne cache jamais le texte de la page ---
+       Les lignes de texte réellement dessinées comptent, pas les boîtes entières (un titre centré laisse ses bords libres).
+       Il ne bouge que si sa place cache du texte, et revient chez lui dès qu'elle est libre. */
+    function inkRects(top) {
+      var out = [], V = vw(), H = global.innerHeight, els = document.body.querySelectorAll('*'), rg = document.createRange();
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i], tag = el.tagName, c;
+        if (/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(tag) || root.contains(el)) continue;
+        var box = /^(IMG|VIDEO|IFRAME|INPUT|SELECT|TEXTAREA|BUTTON)$/.test(tag), text = false;
+        if (!box) for (c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && c.nodeValue.trim()) { text = true; break; }
+        if (!box && !text) continue;
+        var r = el.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2 || r.bottom < top || r.top > H || r.right < 0 || r.left > V) continue;   // < 2 px : texte masqué pour lecteurs d'écran
+        if (box && el.closest('[aria-hidden="true"]')) continue;   // image décorative ; un texte, lui, se lit même caché aux lecteurs d'écran
+        if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        if (box) { out.push(r); continue; }
+        for (c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && c.nodeValue.trim()) {
+          rg.selectNodeContents(c);
+          var rs = rg.getClientRects();
+          for (var k = 0; k < rs.length; k++) if (rs[k].width > 0 && rs[k].bottom >= top) out.push(rs[k]);
+        }
+      }
+      return out;
+    }
+    function spotScan(hx, fixed) {   // la meilleure place au sol à sa taille actuelle : { x, c = texte caché en px² }
+      var lr = launcher.getBoundingClientRect(), w = lr.width || charW(), T = lr.bottom - lr.height - 16, Hh = lr.bottom - T;   // 16 px : le chapeau
+      var dx = lr.left - posX, ink = inkRects(T);
+      var cov = function (x) { return coveredArea(ink, x + dx - 6, T, w + 12, Hh); };
+      var best = hx, bc = cov(hx), sig = ink.length;
+      for (var j = 0; j < ink.length; j++) sig += '|' + Math.round(ink[j].left) + ',' + Math.round(ink[j].top) + ',' + Math.round(ink[j].width);
+      if (bc > 0 && !fixed) for (var x = 4; x <= vw() - w - 4; x += 8) {
+        var c = cov(x);
+        if (c < bc - 1 || (Math.abs(c - bc) <= 1 && Math.abs(x - hx) < Math.abs(best - hx))) { best = x; bc = c; }
+      }
+      return { x: best, c: bc, sig: sig };
+    }
+    function peekScan() {   // reculer hors du bord : seule une bande de 24 px dépasse, le coin corné tourné vers la page
+      var lr = launcher.getBoundingClientRect(), w = lr.width, T = lr.bottom - lr.height - 16, Hh = lr.bottom - T, dx = lr.left - posX, ink = inkRects(T), V = vw(), P = 24;
+      var right = { x: V - P - dx, c: coveredArea(ink, V - P - 6, T, P + 6, Hh) }, left = { x: P - w - dx, c: coveredArea(ink, 0, T, P + 6, Hh) };
+      var pref = homeSide() === 'left' ? left : right, other = pref === left ? right : left;
+      return other.c < pref.c - 1 ? other : pref;
+    }
+    function placeMode() { return root.hasAttribute('data-peek') ? 'peek' : root.hasAttribute('data-compact') ? 'compact' : ''; }
+    function restX() {   // où se tenir au repos : chez lui (ou adossé au bord s'il se tait) si la place est libre, sinon la place sans texte la plus proche
+      var muted = isMuted(), hx = muted ? edgeX() : homeX();
+      if (!o.avoidText || posX == null) return hx;
+      root.removeAttribute('data-compact'); root.removeAttribute('data-peek');
+      var r = spotScan(hx, muted), mode = '', sig = r.sig;
+      if (r.c > 1 && !L.mini) {   // aucune place libre à sa taille : il se fait petit, si cela libère le texte
+        root.setAttribute('data-compact', '');
+        var r2 = spotScan(hx, muted);
+        root.removeAttribute('data-compact');
+        if (r2.c < r.c - 1) { r = r2; mode = 'compact'; }
+      }
+      if (r.c > 1) {              // toujours pas de place (téléphone) : il recule hors du bord, comme un marque-page qui dépasse du livre
+        var r3 = peekScan();
+        if (r3.c < r.c - 1) { r = r3; mode = 'peek'; }
+      }
+      if (mode) root.setAttribute('data-' + mode, '');
+      spot = { x: Math.round(r.x), covered: Math.round(r.c), mode: mode };
+      Object.defineProperty(spot, 'sig', { value: sig });   // l'état du texte au sol, pour savoir si la page bouge encore
+      return r.x;
+    }
+    function unpeek() {   // il ressort du bord pour parler, ou quand le clavier le désigne
+      if (!root.hasAttribute('data-peek')) return;
+      root.removeAttribute('data-peek');
+      setX(clampX(posX), motionOK() ? 220 : 0);
+    }
+    var spot = null, spotTimer = 0;
+    function relocate() {
+      if (bubbleOpen() || screen || drag || glanceTip || shatterRun || root.hasAttribute('data-walk')) return false;
+      var was = placeMode(), x = restX();
+      if (posX != null && Math.abs(x - posX) < 3 && was === spot.mode) return false;
+      log('spot', spot);
+      walkTo(x, isMuted() ? function () { setState('sleep'); } : null);
+      return true;
+    }
+    // Après l'arrêt : au moins trois regards (0,6 s, 1,3 s, 2 s), puis d'autres tant que le texte au sol change encore
+    // (fondus et amortis de la page, plus lents sur un appareil chargé) ; huit au plus. Rien ne tourne en continu.
+    function relocateSoon(ms) {
+      if (!o.avoidText) return;
+      clearTimeout(spotTimer);
+      var tries = 0, last = null;
+      spotTimer = setTimeout(function look() {
+        relocate();
+        var sig = spot && spot.sig;
+        if (++tries < 8 && (tries < 3 || sig !== last)) spotTimer = setTimeout(look, 700);
+        last = sig;
+      }, ms == null ? 600 : ms);
     }
     /* --- La signature : la page de papier devient un écran, montre un contenu, puis redevient papier --- */
     var screen = null, morphTimers = [];
@@ -844,7 +970,8 @@
     function canShatter() {
       return motionOK() && !(global.matchMedia && global.matchMedia('(forced-colors: active)').matches) && !!document.createElement('canvas').getContext;
     }
-    function morphMs() { return Math.max(600, +o.morphMs || 5200); }
+    function morphMs() { return Math.max(600, +o.morphMs || 3600); }
+    var OUT_RATE = 0.7;   // le retour (l'écran redevient Pli) est plus rapide que l'aller
     function rectOf(r) { return { left: r.left, top: r.top, width: r.width, height: r.height }; }
     // La feuille de Pli debout (son corps), lue dans le dessin : page, yeux et chapeau, au repos.
     function bodyBox() {
@@ -905,11 +1032,17 @@
       var n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255];
     }
     // Pli tout entier (corps, chapeau, bras, jambes, ombre) suit la ligne de temps : il se défait, puis se refait en appareil.
+    var bodyEls = null, bodyKey = '';
     function setBody(v) {
       // une feuille de papier ouverte cache déjà le corps et les bras (règle CSS) : on ne les rend pas visibles par erreur ;
-      // le panneau vidéo, lui, est un objet à part : Pli reste entier à côté
+      // le panneau vidéo, lui, est un objet à part : Pli reste entier à côté.
+      // Appelée à chaque image de la transformation : elle n'écrit dans le DOM que si la valeur a changé.
       var open = bubbleOpen() && !root.hasAttribute('data-screen-free');
-      Array.prototype.forEach.call(launcher.querySelectorAll('.pli-body,.pli-hat,.pli-arm,.pli-legs,.pli-shadow'), function (e) {
+      var k = v == null ? '' : (Math.round(v * 200) / 200) + (open ? 'o' : '');
+      if (k === bodyKey && (v == null || bodyEls)) return;
+      bodyKey = k;
+      if (!bodyEls || v == null) bodyEls = launcher.querySelectorAll('.pli-body,.pli-hat,.pli-arm,.pli-legs,.pli-shadow');
+      Array.prototype.forEach.call(bodyEls, function (e) {
         if (v == null) { e.style.removeProperty('opacity'); e.style.removeProperty('transition'); return; }
         var base = open && !/pli-legs|pli-shadow/.test(e.getAttribute('class')) ? 0 : 1;
         e.style.setProperty('opacity', (v * base).toFixed(3), 'important'); e.style.setProperty('transition', 'none', 'important');
@@ -922,11 +1055,89 @@
     var SWAP = 0.2;
     function bodyAt(p) { return p < SWAP ? 1 - smooth((p - 0.03) / 0.14) : smooth((p - 0.24) / 0.12); }
     // Ouverture ou fermeture verticale, comme un tube cathodique (une ligne au centre, puis la pleine hauteur).
+    // L'extinction garde son état final (fill: forwards) jusqu'à ce que l'écran soit défait : il faut ensuite la retirer,
+    // sinon la bulle suivante (menu, conseil) s'ouvre découpée en une ligne invisible et il ne reste de Pli que ses jambes.
+    function clearCrt() {
+      if (!bubble.getAnimations) return;
+      bubble.getAnimations().forEach(function (a) {
+        var k = a.effect && a.effect.getKeyframes ? a.effect.getKeyframes() : [];
+        if (k.length && 'clipPath' in k[0]) a.cancel();
+      });
+    }
     function crtAnim(el, open, ms) {
       if (!el || !el.animate || !motionOK()) return null;
       var closed = 'inset(50% 0% 50% 0%)', full = 'inset(0% 0% 0% 0%)';
       return el.animate(open ? [{ clipPath: closed }, { clipPath: full }] : [{ clipPath: full }, { clipPath: closed }],
         { duration: ms, easing: open ? 'ease-out' : 'ease-in', fill: open ? 'none' : 'forwards' });
+    }
+    /* ----- Atlas des cailloux : chaque forme et chaque couleur dessinée une seule fois dans un petit canevas hors écran.
+       Colonnes : 4 formes « grain » (nuée) puis 4 formes « caillou » (Pli : cœur lumineux, bord brillant), chacune sous 8 angles,
+       puis 1 halo dégradé. Lignes : 16 couleurs de la rampe (papier → or → cyan).
+       Pendant la transformation, chaque caillou n'est qu'un drawImage, sans changement de matrice. ----- */
+    var atlasCache = null;
+    function prewarmAtlas() {
+      try { spriteAtlas(hexRgb(getComputedStyle(root).getPropertyValue('--pli-back').trim(), [234, 223, 200]), Math.min(Math.min(vw(), global.innerHeight) < 520 ? 1.25 : 1.5, global.devicePixelRatio || 1)); } catch (e) { /* le dessin se fera sans préparation */ }
+    }
+    function spriteAtlas(paper, dpr) {
+      var key = paper.join(',') + '|' + dpr;
+      if (atlasCache && atlasCache.key === key) return atlasCache;
+      var NS = 4, NR = 8, NCc = 16, cs = Math.ceil(24 * dpr), R0 = 10 * dpr, css = [];
+      var cv = document.createElement('canvas'); cv.width = cs * (2 * NS * NR + 1); cv.height = cs * NCc;
+      var c = cv.getContext('2d');
+      function poly(sh, x, y, r, a) {
+        var ca = Math.cos(a), sa = Math.sin(a);
+        c.beginPath();
+        for (var i = 0; i < sh.length; i++) { var px = x + (sh[i][0] * ca - sh[i][1] * sa) * r, py = y + (sh[i][0] * sa + sh[i][1] * ca) * r; if (i) c.lineTo(px, py); else c.moveTo(px, py); }
+        c.closePath();
+      }
+      function add(col, d) { return [Math.min(255, col[0] + d), Math.min(255, col[1] + d), Math.min(255, col[2] + d)]; }
+      for (var row = 0; row < NCc; row++) {
+        var u = row / (NCc - 1), g0 = RAMP[0][1];
+        var col = u < PAPER_TO ? [lerp(paper[0], g0[0], u / PAPER_TO), lerp(paper[1], g0[1], u / PAPER_TO), lerp(paper[2], g0[2], u / PAPER_TO)] : ramp(u, false);
+        var cy = row * cs + cs / 2;
+        css.push(rgba(col, 1));
+        for (var s = 0; s < NS; s++) for (var k = 0; k < NR; k++) {
+          var sh = MORPH.grains[s].shape, a = k / NR * 6.2832;
+          poly(sh, (s * NR + k) * cs + cs / 2, cy, R0, a); c.fillStyle = rgba(col, 1); c.fill();
+          var x2 = ((NS + s) * NR + k) * cs + cs / 2;
+          poly(sh, x2, cy, R0 * 0.94, a); c.fillStyle = rgba([col[0] * 0.78, col[1] * 0.78, col[2] * 0.78], 0.88); c.fill();
+          c.lineWidth = 1.6 * dpr; c.strokeStyle = rgba(add(col, 50), 1); c.stroke();
+          c.fillStyle = rgba(add(col, 70), 0.55); c.beginPath(); c.arc(x2 - R0 * 0.12, cy - R0 * 0.12, R0 * 0.32, 0, 6.2832); c.fill();
+        }
+        var hx = 2 * NS * NR * cs + cs / 2, gr = c.createRadialGradient(hx, cy, 0, hx, cy, cs / 2 - 1);
+        gr.addColorStop(0, rgba(col, 0.9)); gr.addColorStop(0.45, rgba(col, 0.35)); gr.addColorStop(1, rgba(col, 0));
+        c.fillStyle = gr; c.fillRect(hx - cs / 2, cy - cs / 2, cs, cs);
+      }
+      atlasCache = { key: key, cv: cv, cs: cs, nc: NCc, ns: NS, nr: NR, halo: 2 * NS * NR, css: css };
+      return atlasCache;
+    }
+    /* ----- Mesure (debug 'fps' seulement) : durée de chaque image, part de chaque étape du dessin, longues tâches ----- */
+    function debugSkip(k) { var m = debugOn() && /[?&]skip=([\w,]+)/.exec(global.location.search); return !!(m && m[1].split(',').indexOf(k) >= 0); }
+    function debugOn() { return o.debug === 'fps' || o.debug === true || /[?&]debug=fps\b/.test((global.location && global.location.search) || ''); }
+    function perfRun(dir, cv) {
+      var P = global.__pliPerf = global.__pliPerf || { runs: [] }, R = { dir: dir, frames: [], parts: {}, long: 0, n: +cv.getAttribute('data-n') || 0 }, t0 = 0, last = 0, mark = 0, cur = null;
+      var hud = document.getElementById('pli-perf-hud');
+      if (!hud) { hud = h('div', { id: 'pli-perf-hud', 'aria-hidden': 'true' }); hud.style.cssText = 'position:fixed;left:6px;top:6px;z-index:2147483647;font:11px/1.35 monospace;background:rgba(0,0,0,.78);color:#7FFFD4;padding:4px 6px;border-radius:4px;pointer-events:none;white-space:pre'; document.body.appendChild(hud); }
+      var obs = null;
+      try { obs = new PerformanceObserver(function (l) { R.long += l.getEntries().length; }); obs.observe({ entryTypes: ['longtask'] }); } catch (e) { obs = null; }
+      function q(a, f) { if (!a.length) return 0; var b = a.slice().sort(function (x, y) { return x - y; }); return b[Math.min(b.length - 1, Math.floor(b.length * f))]; }
+      return {
+        setup: function (ms) { R.setupMs = +ms.toFixed(1); },
+        begin: function (p) { var n = performance.now(); if (last) R.frames.push(n - last); last = n; t0 = mark = n; cur = { p: p }; },
+        mark: function (k) { var n = performance.now(); R.parts[k] = (R.parts[k] || 0) + n - mark; mark = n; },
+        end: function () {
+          var f = R.frames, k = f.length, lastF = f[k - 1] || 0, avg = k ? f.reduce(function (a, b) { return a + b; }, 0) / k : 0;
+          R.draw = (R.draw || 0) + performance.now() - t0;
+          if (k % 6 === 0) hud.textContent = 'Pli ' + R.dir + '  ' + (lastF ? Math.round(1000 / lastF) : 0) + ' i/s (moy. ' + (avg ? Math.round(1000 / avg) : 0) + ')\nimage ' + lastF.toFixed(1) + ' ms · dessin ' + (R.draw / Math.max(1, k)).toFixed(1) + ' ms\n> 20 ms : ' + f.filter(function (x) { return x > 20; }).length + ' · > 33 ms : ' + f.filter(function (x) { return x > 33; }).length + '\ncailloux : ' + R.n + ' · longues tâches : ' + R.long;
+        },
+        done: function () {
+          if (obs) obs.disconnect();
+          var f = R.frames, avg = f.length ? f.reduce(function (a, b) { return a + b; }, 0) / f.length : 0;
+          R.summary = { frames: f.length, fps: avg ? Math.round(10000 / avg) / 10 : 0, p50: +q(f, 0.5).toFixed(1), p95: +q(f, 0.95).toFixed(1), over20: f.filter(function (x) { return x > 20; }).length, over33: f.filter(function (x) { return x > 33; }).length, longtasks: R.long, pebbles: R.n, setupMs: R.setupMs, cut: +(cv.getAttribute('data-cut') || 0),
+            drawMs: +(R.draw / Math.max(1, f.length + 1)).toFixed(2), parts: Object.keys(R.parts).reduce(function (a, k) { a[k] = +(R.parts[k] / Math.max(1, f.length + 1)).toFixed(2); return a; }, {}) };
+          P.runs.push(R); log('perf', R.summary);
+        }
+      };
     }
     function cancelShatter() {
       var run = shatterRun;
@@ -942,17 +1153,19 @@
     }
     // dir 'in' : la feuille A devient la tablette B ; 'out' : B redevient A. done() à l'arrivée (pour 'in' : quand l'interface prend le relais).
     function shatter(dir, A, B, done) {
+      var setupT0 = performance.now();
       cancelShatter();
       if (!A || !B || !canShatter()) { if (done) done(); return 0; }
-      var T = morphMs(), vwp = vw(), vhp = global.innerHeight;
+      var Tin = morphMs(), Tout = Math.round(Tin * OUT_RATE), T = dir === 'in' ? Tin : Tout, vwp = vw(), vhp = global.innerHeight;
       var D = displayBox(A, B);
       // le canevas couvre seulement la zone du voyage (moins de pixels à peindre)
       var bx0 = Math.min(A.left, A.hat ? A.hat.left : A.left, B.left, D.hat.left) - 60, by0 = Math.min(A.hat ? A.hat.top : A.top, B.top, D.hat.top) - 70;
       var bx1 = Math.max(A.left + A.width, B.left + B.width, D.hat.left + D.hat.width) + 60, by1 = Math.max(A.top + A.height, B.top + B.height) + 40;
       var box = { left: Math.max(0, Math.floor(bx0)), top: Math.max(0, Math.floor(by0)) };
       box.width = Math.min(vwp, Math.ceil(bx1)) - box.left; box.height = Math.min(vhp, Math.ceil(by1)) - box.top;
-      var dpr = Math.min(2, global.devicePixelRatio || 1);
+      var dpr = Math.min(Math.min(vwp, vhp) < 520 ? 1.25 : 1.5, global.devicePixelRatio || 1);   // canevas plafonné à 1,5 (1,25 sur téléphone) : à 2, la carte graphique a 4 fois plus de pixels à remplir
       var cv = h('canvas', { class: 'pli-shards pli-morph', 'aria-hidden': 'true' });
+      cv.style.willChange = 'transform';
       cv.width = Math.max(1, Math.round(box.width * dpr)); cv.height = Math.max(1, Math.round(box.height * dpr));
       cv.style.left = box.left + 'px'; cv.style.top = box.top + 'px'; cv.style.width = box.width + 'px'; cv.style.height = box.height + 'px';
       var ctx = cv.getContext('2d');
@@ -960,73 +1173,102 @@
       var cs = getComputedStyle(root), col = function (n, d) { return cs.getPropertyValue(n).trim() || d; };
       var paperC = hexRgb(col('--pli-back', ''), [234, 223, 200]), paperLo = hexRgb(col('--pli-back-lo', ''), [217, 203, 174]);
       var screenC = col('--pli-screen', '#0F1519'), screenHi = col('--pli-screen-hi', '#1D2C30'), glowC = hexRgb(col('--pli-glow', ''), [127, 227, 210]);
-      var lim = Math.min(vwp, vhp) < 520 ? MORPH_SMALL : MORPH_MAX;
+      // Budget de cailloux selon l'appareil (2 600 sur ordinateur, 900 sur petit écran ; × 0,65 sur un appareil modeste),
+      // réduit encore en route si les images sont trop longues (voir adapt()). Moins de cailloux, un peu plus gros : le rendu reste dense.
+      var small = Math.min(vwp, vhp) < 520, nav = global.navigator || {};
+      var modest = (nav.hardwareConcurrency && nav.hardwareConcurrency <= 4) || (nav.deviceMemory && nav.deviceMemory <= 4);
+      var lim = small ? MORPH_SMALL : MORPH_MAX, NG = Math.min(MORPH.grains.length, Math.round(lim.grain * (modest ? 0.65 : 1))), gk = (small ? 1.15 : 1.1) * (modest ? 1.1 : 1);
+      var SP = spriteAtlas(paperC, dpr), CS = SP.cs, NC = SP.nc;
       // le flux : tous les cailloux suivent la même grande courbe, chacun avec sa petite variation
       var cA = [A.left + A.width / 2, A.top + A.height / 2], cD = [D.left + D.width / 2, D.top + D.height / 2];
       var V = [cD[0] - cA[0], cD[1] - cA[1]], VL = Math.sqrt(V[0] * V[0] + V[1] * V[1]) || 1, N = [-V[1] / VL, V[0] / VL];
       if (N[1] > 0) N = [-N[0], -N[1]];   // la courbe monte d'abord : le flux s'élève au-dessus de Pli
-      var arc = Math.min(140, Math.max(40, VL * 0.35));
-      var P = [], byIndex = {};
+      var P = [];
       var LB = A.vb ? A : bodyBox();   // les membres partent de leur place sur le dessin de Pli, même quand la feuille est ouverte (les jambes restent visibles)
       // les cailloux de Pli (page, chapeau, yeux, membres) : ils quittent leur place, tournent un instant au-dessus de lui
       // et reviennent au même endroit, où ils refont Pli en appareil (Pli ne grandit pas et ne se déplace pas)
-      MORPH.peb.forEach(function (g, gi) {
+      MORPH.peb.forEach(function (g) {
         if (g.k >= lim[g.kind]) return;
         var sb = g.kind === 'page' || g.kind === 'limb' ? A : (A[g.kind] || A);
-        var S = g.vb ? LB.vb(g.vb[0], g.vb[1]) : at(sb, g.s, A.mir), E = S;
+        var S = g.vb ? LB.vb(g.vb[0], g.vb[1]) : at(sb, g.s, A.mir);
         var ux = S[0] - cA[0], uy = S[1] - cA[1], n = Math.sqrt(ux * ux + uy * uy) || 1;
-        var bv = [ux / n * g.burst, uy / n * g.burst - 4];
         var lift = 26 + g.burst * 2.4;   // 38 à 50 px : un tourbillon court, autour de Pli
-        var c1 = [S[0] + ux / n * (14 + g.burst * 1.6) + g.wob * 18, S[1] - lift + uy / n * 6];
-        var c2 = [S[0] + ux / n * (8 + g.burst) - g.wob * 12, S[1] - lift * 0.55];
         // départ : le coin corné se défait le premier, puis la page, le chapeau, les membres
         var d0 = g.kind === 'page' ? Math.min(1, Math.sqrt(Math.pow(1 - g.s[0], 2) + g.s[1] * g.s[1]) / 1.3) : g.kind === 'hat' ? 0.1 + g.s[1] * 0.3 : g.kind === 'limb' ? 0.2 + g.j * 0.3 : 0.55;
-        var td = 0.03 + d0 * 0.08 + g.j * 0.05, ta = 0.22 + g.j2 * 0.1;
-        var item = { g: g, S: S, E: E, bv: bv, c1: c1, c2: c2, td: td, ta: ta, r: g.size, sq: g.size * Math.min(1.4, Math.max(0.85, A.height / 56)) };
-        byIndex[gi] = item; P.push(item);
+        P.push({ g: g, sx: S[0], sy: S[1], bx: ux / n * g.burst, by: uy / n * g.burst - 4,
+          c1x: S[0] + ux / n * (14 + g.burst * 1.6) + g.wob * 18, c1y: S[1] - lift + uy / n * 6,
+          c2x: S[0] + ux / n * (8 + g.burst) - g.wob * 12, c2y: S[1] - lift * 0.55,
+          td: 0.03 + d0 * 0.08 + g.j * 0.05, ta: 0.22 + g.j2 * 0.1, sq: g.size * Math.min(1.4, Math.max(0.85, A.height / 56)), sh: g.k % SP.ns, eyes: g.kind === 'eyes' });
       });
-      // la nuée dense : chaque caillou part de la feuille, suit son arc commun (couloir propre) et arrive sur le contour ou la surface
-      var GR = MORPH.grains.slice(0, lim.grain).map(function (g) {
-        var S = at(A, g.s, A.mir), E = g.edge != null ? at(D, edgePoint(D, g.edge), false) : at(D, g.d, false);
-        var ux = S[0] - cA[0], uy = S[1] - cA[1], n = Math.sqrt(ux * ux + uy * uy) || 1;
-        var sw = Math.min(170, Math.max(60, VL * 0.3)) * (1 + g.arc * 0.7);   // arc commun d'environ 170 px ± 35 %
-        var lane = g.wob * 30;
-        return { g: g, S: S, E: E, shape: g.shape, rot: g.rot, td: 0.03 + 0.12 * g.sd + g.j * 0.03, ta: g.edge != null ? 0.46 + g.j2 * 0.1 : 0.54 + g.j2 * 0.14,
-          c1: [lerp(S[0], E[0], 0.3) + N[0] * (sw + lane), lerp(S[1], E[1], 0.3) + N[1] * (sw + lane)],
-          c2: [lerp(S[0], E[0], 0.72) + N[0] * (sw * 0.4 + lane * 0.5), lerp(S[1], E[1], 0.72) + N[1] * (sw * 0.4 + lane * 0.5)] };
+      // La nuée (storyboard) : départs et arrivées triés selon 0,55·x + 0,45·y dans leur boîte, le i-ème départ va à la i-ème arrivée.
+      // Départ : bords de la feuille d'abord ; arrivée : contour de l'écran d'abord, puis vers le centre. Un bruit stable de ± 25 %
+      // sur chaque instant casse les bandes régulières. Vol d'au moins 0,9 s. Données en Float32Array : rien n'est créé à chaque image.
+      var srcG = MORPH.grains.slice(0, NG);
+      var tgtG = srcG.map(function (g) {
+        var d = g.edge != null ? edgePoint(D, g.edge) : g.d;
+        return { d: d, dt: g.edge != null ? 0 : Math.min(1, 2 * Math.min(d[0], 1 - d[0], d[1], 1 - d[1])) };
       });
+      var key = function (x, y) { return 0.55 * x + 0.45 * y; };
+      var sOrd = srcG.slice().sort(function (a, b) { return key(A.mir ? 1 - a.s[0] : a.s[0], a.s[1]) - key(A.mir ? 1 - b.s[0] : b.s[0], b.s[1]); });
+      tgtG.sort(function (a, b) { return key(a.d[0], a.d[1]) - key(b.d[0], b.d[1]); });
+      var F = function () { return new Float32Array(NG); };
+      var Gsx = F(), Gsy = F(), Gex = F(), Gey = F(), G1x = F(), G1y = F(), G2x = F(), G2y = F(), Gtd = F(), Gta = F(), Gsz = F(), Grot = F(), Gspin = F(), Gph = F(), Gdx = F(), Gdy = F(), Grc = F(), Gcut = F();
+      var Gsh = new Uint8Array(NG), Ghalo = new Uint8Array(NG), sw0 = Math.min(170, Math.max(60, VL * 0.3)), cxD = D.left + D.width / 2, cyD = D.top + D.height / 2;
+      sOrd.forEach(function (g, i) {
+        var t = tgtG[i], S = at(A, g.s, A.mir), E = at(D, t.d, false), jw = g.wob + 0.5;
+        var sw = sw0 * (1 + g.arc * 0.7), lane = g.wob * 30;   // arc commun d'environ 170 px ± 35 %, couloir propre à chaque caillou
+        var td = 0.03 + 0.15 * g.sd * (0.75 + 0.5 * g.j) + 0.012 * (g.j2 - 0.5);
+        var ta = Math.max(td + 0.25, 0.44 + 0.04 * (jw - 0.5) + 0.3 * t.dt * (0.75 + 0.5 * jw));
+        Gsx[i] = S[0]; Gsy[i] = S[1]; Gex[i] = E[0]; Gey[i] = E[1];
+        G1x[i] = lerp(S[0], E[0], 0.3) + N[0] * (sw + lane); G1y[i] = lerp(S[1], E[1], 0.3) + N[1] * (sw + lane) - 12;
+        G2x[i] = lerp(S[0], E[0], 0.72) + N[0] * (sw * 0.4 + lane * 0.5); G2y[i] = lerp(S[1], E[1], 0.72) + N[1] * (sw * 0.4 + lane * 0.5) - 6;
+        var ddx = E[0] - G2x[i], ddy = E[1] - G2y[i], dl = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
+        Gdx[i] = ddx / dl; Gdy[i] = ddy / dl;   // sens de l'arrivée : le caillou dépasse un peu sa place et s'y pose (≤ 4 px)
+        Gtd[i] = td; Gta[i] = ta; Gsz[i] = g.size * gk; Grot[i] = g.rot; Gspin[i] = g.spin; Gph[i] = g.j * 6.2832;
+        Gsh[i] = g.k % SP.ns; Ghalo[i] = g.halo ? 1 : 0; Gcut[i] = g.j2;
+        // seuil de recouvrement par l'anneau de la plaque : 0 au bord, 1 au centre
+        Grc[i] = 1 - Math.min(1, Math.max(Math.abs(E[0] - cxD) / (D.width / 2 || 1), Math.abs(E[1] - cyD) / (D.height / 2 || 1)));
+      });
+      // l'anneau de la plaque commence quand 85 % des cailloux sont posés, et dure ≈ 0,4 s
+      var taS = Array.from(Gta).sort(function (a, b) { return a - b; });
+      var ringA = Math.min(0.74, taS.length ? taS[Math.floor(taS.length * 0.85)] : 0.72), ringW = Math.max(0.09, 400 / Tin);
       // la poussière fine suit la nuée vers le panneau, un peu en retard
-      var DU = GR.length ? MORPH.dust.filter(function (d) { return d.k < lim.dust; }).map(function (d) { return { d: d, lead: GR[(d.lead * 31) % GR.length] }; }) : [];
-      cv.setAttribute('data-n', String(P.length + GR.length)); cv.setAttribute('data-dust', String(DU.length)); cv.setAttribute('data-grain', String(GR.length));
-      function bez(it, e) {
-        var m = 1 - e, a = m * m * m, b = 3 * m * m * e, c = 3 * m * e * e, d = e * e * e;
-        return [a * it.S[0] + b * it.c1[0] + c * it.c2[0] + d * it.E[0], a * it.S[1] + b * it.c1[1] + c * it.c2[1] + d * it.E[1]];
-      }
-      function travel(it, p) { return clamp01((p - it.td) / (it.ta - it.td)); }
+      var DU = NG ? MORPH.dust.filter(function (d) { return d.k < lim.dust; }).map(function (d) { return { d: d, i: (d.lead * 31) % NG }; }) : [];
+      cv.setAttribute('data-n', String(P.length + NG)); cv.setAttribute('data-dust', String(DU.length)); cv.setAttribute('data-grain', String(NG));
+      function easeIO(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
       function panelPath(R, fxp, fyp) {
         ctx.beginPath(); ctx.moveTo(R.left, R.top); ctx.lineTo(R.left + R.width - fxp, R.top); ctx.lineTo(R.left + R.width, R.top + fyp);
         ctx.lineTo(R.left + R.width, R.top + R.height); ctx.lineTo(R.left, R.top + R.height); ctx.closePath();
       }
-      function hatPath(H) {   // un chapeau de papier plié : triangle et bord
-        ctx.beginPath(); ctx.moveTo(H.left + H.width * 0.5, H.top + H.height * 0.05); ctx.lineTo(H.left + H.width * 0.95, H.top + H.height * 0.82);
-        ctx.lineTo(H.left + H.width * 0.05, H.top + H.height * 0.82); ctx.closePath();
+      // un sprite de l'atlas, centré en (x, y), de rayon r (px) ; la forme est prise sous l'angle le plus proche de rot (8 angles) :
+      // une seule copie d'image, ni tracé ni changement de matrice
+      var NR = SP.nr, TAU = 6.2832;
+      function sprite(shapeCol, row, x, y, r, rot) {
+        var s = r * 1.2, col = shapeCol < 0 ? SP.halo : shapeCol * NR + ((Math.floor(((rot % TAU) + TAU) % TAU / TAU * NR + 0.5)) % NR);
+        ctx.drawImage(SP.cv, col * CS, row * CS, CS, CS, x - s, y - s, 2 * s, 2 * s);
       }
+      function colorRow(u) { return Math.max(0, Math.min(NC - 1, Math.round(u * (NC - 1)))); }
+      var perf = debugOn() ? perfRun(dir, cv) : null, skipFade = debugSkip('fade'), skipGrains = debugSkip('grains'), skipHalo = debugSkip('halo'), skipPeb = debugSkip('pebbles'), skipBody = debugSkip('body');
+      function mk(k) { if (perf) perf.mark(k); }
       function draw(p) {
+        var Tc = run.T, ts = performance.now() / 1000;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        // un léger sillage : l'image précédente s'efface à moitié au lieu de disparaître
-        ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.fillRect(0, 0, cv.width, cv.height);
+        // un léger sillage : l'image précédente s'efface à moitié au lieu de disparaître (pas de traînée tracée caillou par caillou)
+        ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(0,0,0,.42)';
+        if (skipFade) ctx.clearRect(0, 0, cv.width, cv.height); else ctx.fillRect(0, 0, cv.width, cv.height);
         ctx.globalCompositeOperation = 'source-over';
         ctx.setTransform(dpr, 0, 0, dpr, -box.left * dpr, -box.top * dpr);
-        var q = smoother((p - 0.86) / 0.1), hand = 1 - smooth((p - 0.95) / 0.05);
+        var hw = Math.max(0.05, 200 / Tc), q = smoother((p - 0.86) / 0.1), hand = 1 - smooth((p - (1 - hw)) / hw);
+        var ew = Math.min(0.08, 220 / Tc), edgeIn = smooth(p / ew);   // ni apparition ni disparition en une image aux deux bouts
         var R = lerpRect(D, B, q), fxp = lerp(D.fx * D.width, B.fx * B.width, q), fyp = lerp(D.fy * D.height, B.fy * B.height, q);
-        var H = lerpRect(D.hat, B.hat || D.hat, q), EY = lerpRect(D.eyes, B.eyes || D.eyes, q);
-        // 1. la surface sombre de l'écran naît sous les cailloux
-        var surf = smooth((p - 0.56) / 0.18) * hand;
+        mk('clear');
+        // 1. la plaque sombre : elle se révèle en anneau, du bord vers le centre, quand 85 % des cailloux sont posés ;
+        // au retour, le même anneau rouvre un trou du centre vers les bords.
+        var rv = smoother((p - ringA) / ringW), cxm = R.left + R.width / 2, cym = R.top + R.height / 2;
+        var ix = R.width * 0.5 * (1 - rv), iy = R.height * 0.5 * (1 - rv);
+        var surf = smooth((p - ringA + 0.03) / 0.06) * hand;
         if (surf > 0) {
           ctx.globalAlpha = surf;
-          // la plaque se révèle en anneau, du bord vers le centre (storyboard : matérialisation)
-          var rv = smoother((p - 0.6) / 0.12), cxm = R.left + R.width / 2, cym = R.top + R.height / 2;
-          var ix = R.width * 0.5 * (1 - rv), iy = R.height * 0.5 * (1 - rv);
           ctx.save();
           ctx.beginPath(); ctx.rect(R.left - 2, R.top - 2, R.width + 4, R.height + 4); ctx.rect(cxm - ix, cym - iy, 2 * ix, 2 * iy); ctx.clip('evenodd');
           ctx.globalAlpha = hand;   // plaque opaque : la page ne transparaît pas sous l'écran
@@ -1036,29 +1278,32 @@
           // le rabat du coin reste papier
           ctx.beginPath(); ctx.moveTo(R.left + R.width - fxp, R.top); ctx.lineTo(R.left + R.width - fxp, R.top + fyp); ctx.lineTo(R.left + R.width, R.top + fyp); ctx.closePath();
           ctx.fillStyle = rgba(paperC, 1); ctx.fill(); ctx.strokeStyle = rgba(paperLo, 1); ctx.lineWidth = 0.8; ctx.stroke();
-          // 2. les circuits s'allument piste par piste
-          var cfade = 1 - smooth((p - 0.86) / 0.06);
-          if (p > 0.66 && cfade > 0) {
-            ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.shadowColor = rgba(GREEN, 0.9); ctx.shadowBlur = 8;   // pistes épaisses et lumineuses (storyboard : plaque sombre)
-            MORPH.circ.forEach(function (c, k) {
-              var f = smooth((p - 0.66 - k * 0.008) / 0.1);
-              if (f <= 0) return;
-              var pts = c.map(function (pt) { return [R.left + pt[0] * R.width, R.top + pt[1] * R.height]; }), len = 0, segs = [];
-              for (var i = 1; i < pts.length; i++) { var l = Math.abs(pts[i][0] - pts[i - 1][0]) + Math.abs(pts[i][1] - pts[i - 1][1]); segs.push(l); len += l; }
-              var left = len * f;
-              ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-              for (i = 1; i < pts.length && left > 0; i++) {
-                var t = Math.min(1, left / (segs[i - 1] || 1));
-                ctx.lineTo(lerp(pts[i - 1][0], pts[i][0], t), lerp(pts[i - 1][1], pts[i][1], t)); left -= segs[i - 1];
+          // 2. les racines électroniques poussent depuis les bords, puis restent à 30 % (comme dans l'écran allumé).
+          // Lueur sans shadowBlur : un trait large et pâle sous le trait fin.
+          var c0 = ringA + 0.02, cfade = 1 - 0.7 * smooth((p - c0 - 0.13) / 0.06);
+          if (p > c0) {
+            ctx.lineCap = 'round';
+            for (var k = 0; k < MORPH.circ.length; k++) {
+              var f = smooth((p - c0 - k * 0.006) / 0.1);
+              if (f <= 0) continue;
+              var c = MORPH.circ[k], len = 0, i;
+              for (i = 1; i < c.length; i++) len += Math.abs(c[i][0] - c[i - 1][0]) * R.width + Math.abs(c[i][1] - c[i - 1][1]) * R.height;
+              for (var pass = 0; pass < 2; pass++) {
+                var left = len * f, x0 = R.left + c[0][0] * R.width, y0 = R.top + c[0][1] * R.height;
+                ctx.beginPath(); ctx.moveTo(x0, y0);
+                for (i = 1; i < c.length && left > 0; i++) {
+                  var x1 = R.left + c[i][0] * R.width, y1 = R.top + c[i][1] * R.height, l = Math.abs(x1 - x0) + Math.abs(y1 - y0), t = Math.min(1, left / (l || 1));
+                  ctx.lineTo(lerp(x0, x1, t), lerp(y0, y1, t)); left -= l; x0 = x1; y0 = y1;
+                }
+                ctx.lineWidth = pass ? 2.2 : 6.5; ctx.strokeStyle = rgba(GREEN, (pass ? 0.7 : 0.16) * cfade * surf); ctx.stroke();
               }
-              ctx.strokeStyle = rgba(GREEN, 0.7 * cfade * surf); ctx.stroke();
-              if (f >= 1) { var e = pts[pts.length - 1]; ctx.beginPath(); ctx.arc(e[0], e[1], 1.6, 0, 6.2832); ctx.fillStyle = rgba(GREEN, cfade * surf); ctx.fill(); }
-            });
+              if (f >= 1) { var e = c[c.length - 1]; ctx.beginPath(); ctx.arc(R.left + e[0] * R.width, R.top + e[1] * R.height, 1.6, 0, 6.2832); ctx.fillStyle = rgba(GREEN, cfade * surf); ctx.fill(); }
+            }
           }
-          ctx.shadowBlur = 0;
           // 3. l'écran s'active : une lumière douce le parcourt de haut en bas
-          if (p > 0.76 && p < 0.88) {
-            var sp = (p - 0.76) / 0.1, y = R.top - R.height * 0.3 + sp * R.height * 1.6, bell = Math.sin(Math.PI * clamp01(sp));
+          var s0 = ringA + 0.09;
+          if (p > s0 && p < s0 + 0.12) {
+            var sp = (p - s0) / 0.1, y = R.top - R.height * 0.3 + sp * R.height * 1.6, bell = Math.sin(Math.PI * clamp01(sp));
             ctx.save(); panelPath(R, fxp, fyp); ctx.clip();
             var band = ctx.createLinearGradient(0, y - R.height * 0.3, 0, y + R.height * 0.3);
             band.addColorStop(0, rgba(glowC, 0)); band.addColorStop(0.5, rgba(glowC, 0.38 * bell)); band.addColorStop(1, rgba(glowC, 0));
@@ -1066,86 +1311,88 @@
           }
           ctx.globalAlpha = 1;
         }
-        // 4. (le visage et le chapeau restent sur Pli : le panneau n'en a pas)
-        // 4 bis. la nuée dense : or au départ, cyan en vol ; un sur huit laisse une courte traînée, un sur quatre un halo
-        var gfade = 1 - smooth((p - 0.8) / 0.08);
-        if (gfade > 0.01) for (var gi = 0; gi < GR.length; gi++) {
-          var it = GR[gi], g = it.g;
-          var vis = smooth((p - it.td + 0.06) / 0.06) * gfade;
+        mk('plaque');
+        // 4. la nuée : papier → or en 18 % du vol, or → cyan jusqu'à 85 % (atlas de couleurs ; au retour, l'inverse) ;
+        // un sur quatre porte un halo. Posés, ils respirent (1 à 2 px) jusqu'à l'anneau, qui les efface en fondu.
+        var cutNow = run.cut ? performance.now() - run.cut.at : 0, cutF = run.cut ? clamp01(cutNow / 150) : 0;
+        var keepPrev = run.cut ? Math.pow(0.6, run.cut.level - 1) : 1, keep = run.cut ? Math.pow(0.6, run.cut.level) : 1, grow = 1 + 0.15 * ((run.cut ? run.cut.level - 1 : 0) + cutF * (run.cut ? 1 : 0));
+        var settleW = 300 / Tc;
+        for (var gi = 0; gi < (skipGrains ? 0 : NG); gi++) {
+          var cj = Gcut[gi], cutA = 1;
+          if (cj >= keep) { if (cj >= keepPrev || cutF >= 1) continue; cutA = 1 - cutF; }   // réduction en route : ils s'effacent en 150 ms
+          var td = Gtd[gi], ta = Gta[gi];
+          var vis = smooth((p - td + 0.06) / 0.06) * edgeIn * cutA;
           if (vis <= 0.01) continue;
-          var u = clamp01((p - it.td) / (it.ta - it.td)), e = smoother(u);
-          var pos = u <= 0 ? it.S : bez(it, e), c = u <= 0 ? RAMP[0][1] : ramp(e, false);
-          var sc2 = (1 + 0.35 * Math.sin(Math.PI * Math.min(1, u))) * g.size;   // rayon en px ; grossit de ×1,35 à mi-vol
-          var rot = it.rot + g.spin * e, cr = Math.cos(rot) * sc2, sr = Math.sin(rot) * sc2;
-          if (g.trail && u > 0.02 && u < 1) {
-            ctx.globalAlpha = vis * 0.28; ctx.strokeStyle = rgba(c, 1); ctx.lineWidth = 1.2;
-            var tp = bez(it, smoother(Math.max(0, u - 0.06)));
-            ctx.beginPath(); ctx.moveTo(tp[0], tp[1]); ctx.lineTo(pos[0], pos[1]); ctx.stroke();
+          var covA = 1 - smooth((rv - Grc[gi] * 0.55) / 0.45);
+          if (covA <= 0.01) continue;
+          var u = clamp01((p - td) / (ta - td)), x, y;
+          if (u <= 0) { x = Gsx[gi]; y = Gsy[gi]; }
+          else {
+            var e = easeIO(u), m = 1 - e, a = m * m * m, b = 3 * m * m * e, cc = 3 * m * e * e, d = e * e * e;
+            x = a * Gsx[gi] + b * G1x[gi] + cc * G2x[gi] + d * Gex[gi]; y = a * Gsy[gi] + b * G1y[gi] + cc * G2y[gi] + d * Gey[gi];
+            if (u >= 1) {
+              var st = (p - ta) / settleW;
+              if (st < 1) { var ov = 3.6 * Math.sin(Math.PI * st) * (1 - st); x += Gdx[gi] * ov; y += Gdy[gi] * ov; }
+              else { var br = smooth((st - 1) / 0.5); x += 1.3 * br * Math.sin(Gph[gi] + ts * 5.2); y += 1.3 * br * Math.cos(Gph[gi] * 1.3 + ts * 4.4); }
+            }
           }
-          if (g.halo) { ctx.globalAlpha = vis * 0.16; ctx.fillStyle = rgba(c, 1); ctx.beginPath(); ctx.arc(pos[0], pos[1], g.size * 2.2, 0, 6.2832); ctx.fill(); }
-          ctx.globalAlpha = vis * 0.9;
-          ctx.fillStyle = rgba(c, 1);
-          ctx.beginPath();
-          for (var q2 = 0; q2 < it.shape.length; q2++) {
-            var sx = it.shape[q2][0] * cr - it.shape[q2][1] * sr, sy = it.shape[q2][0] * sr + it.shape[q2][1] * cr;
-            if (q2) ctx.lineTo(pos[0] + sx, pos[1] + sy); else ctx.moveTo(pos[0] + sx, pos[1] + sy);
-          }
-          ctx.closePath(); ctx.fill();
+          var r = (1 + 0.35 * Math.sin(Math.PI * u)) * Gsz[gi] * grow, row = colorRow(u), al = vis * covA;   // grossit jusqu'à × 1,35 à mi-vol (cloche)
+          if (Ghalo[gi] && !skipHalo) { ctx.globalAlpha = al * 0.3; sprite(-1, row, x, y, r * 2.2, 0); }
+          ctx.globalAlpha = al * 0.92; sprite(Gsh[gi], row, x, y, r, Grot[gi] + Gspin[gi] * u);
         }
+        ctx.setTransform(dpr, 0, 0, dpr, -box.left * dpr, -box.top * dpr);
         ctx.globalAlpha = 1;
+        mk('grains');
         // 5. la poussière fine, dans le sillage des cailloux
-        DU.forEach(function (x) {
-          var it = x.lead, span = it.ta - it.td, u = clamp01((p - it.td - x.d.lag * span) / span);
-          var a = Math.min(smooth(u / 0.12), smooth((1 - u) / 0.2));
-          if (a <= 0.02) return;
-          var pt = bez(it, smoother(u)), c = ramp(u, false);
-          ctx.fillStyle = rgba(c, 0.6 * a);
-          ctx.fillRect(pt[0] + x.d.off[0] * (1 - u * 0.6), pt[1] + x.d.off[1] * (1 - u * 0.6), x.d.size, x.d.size);
-        });
-        // 6. les cailloux de Pli : forme irrégulière, cœur lumineux, bord brillant, halo léger ; ils se fondent dans l'appareil à leur retour
-        var fuse = 1 - smooth((p - 0.3) / 0.08);
-        for (var i = 0; i < P.length; i++) {
-          var it = P[i], g = it.g;
-          var appear = smooth((p - g.j * 0.02) / 0.05);
-          var alpha = appear * fuse;
-          if (alpha <= 0.01) continue;
-          var u = travel(it, p), e = smoother(u), pos, c, loosen = smooth((p - (it.td - 0.05)) / 0.05);
-          if (u <= 0) {   // encore sur la feuille : couleur papier qui se met à luire, il se détache doucement
-            pos = [it.S[0] + it.bv[0] * 0.3 * loosen, it.S[1] + it.bv[1] * 0.3 * loosen];
-            var pc = g.kind === 'eyes' ? [28, 28, 28] : paperC;
-            c = [lerp(pc[0], RAMP[0][1][0], loosen * 0.85), lerp(pc[1], RAMP[0][1][1], loosen * 0.85), lerp(pc[2], RAMP[0][1][2], loosen * 0.85)];
-          } else {
-            pos = bez(it, e); c = ramp(e, g.blue);
-          }
-          var glow = u <= 0 ? 0.25 + loosen * 0.75 : 1, sz = it.sq * (u > 0 && u < 1 ? 1 + Math.sin(Math.PI * u) * 0.15 : 1);
-          var rot = g.rot + g.spin * e;
-          // halo
-          if (glow > 0.3) {
-            ctx.globalAlpha = alpha * 0.11 * glow * g.lum;
-            ctx.fillStyle = rgba(c, 1); ctx.beginPath(); ctx.arc(pos[0], pos[1], sz * 1.8, 0, 6.2832); ctx.fill();
-          }
-          // le caillou
-          var cs2 = Math.cos(rot) * sz, sn = Math.sin(rot) * sz, sh = g.shape;
-          ctx.globalAlpha = alpha * (0.82 + 0.18 * g.lum);
-          ctx.beginPath();
-          for (var k = 0; k < sh.length; k++) {
-            var X = pos[0] + sh[k][0] * cs2 - sh[k][1] * sn, Y = pos[1] + sh[k][0] * sn + sh[k][1] * cs2;
-            if (k) ctx.lineTo(X, Y); else ctx.moveTo(X, Y);
-          }
-          ctx.closePath();
-          ctx.fillStyle = rgba([c[0] * 0.78, c[1] * 0.78, c[2] * 0.78], 0.88); ctx.fill();
-          ctx.lineWidth = 0.6; ctx.strokeStyle = rgba([Math.min(255, c[0] + 50), Math.min(255, c[1] + 50), Math.min(255, c[2] + 50)], 0.5 + 0.5 * glow); ctx.stroke();
-          // cœur lumineux
-          ctx.fillStyle = rgba([Math.min(255, c[0] + 70), Math.min(255, c[1] + 70), Math.min(255, c[2] + 70)], 0.55 * glow * g.lum);
-          ctx.beginPath(); ctx.arc(pos[0] - sz * 0.12, pos[1] - sz * 0.12, sz * 0.32, 0, 6.2832); ctx.fill();
+        for (var di = 0; di < DU.length; di++) {
+          var xd = DU[di], li = xd.i, span = Gta[li] - Gtd[li], ud = clamp01((p - Gtd[li] - xd.d.lag * span) / span);
+          var ad = Math.min(smooth(ud / 0.12), smooth((1 - ud) / 0.2)) * edgeIn;
+          if (ad <= 0.02 || Gcut[li] >= keep) continue;
+          var ed = easeIO(ud), md = 1 - ed, px = md * md * md * Gsx[li] + 3 * md * md * ed * G1x[li] + 3 * md * ed * ed * G2x[li] + ed * ed * ed * Gex[li], py = md * md * md * Gsy[li] + 3 * md * md * ed * G1y[li] + 3 * md * ed * ed * G2y[li] + ed * ed * ed * Gey[li];
+          ctx.globalAlpha = 0.6 * ad; ctx.fillStyle = SP.css[colorRow(ud)];
+          ctx.fillRect(px + xd.d.off[0] * (1 - ud * 0.6), py + xd.d.off[1] * (1 - ud * 0.6), xd.d.size, xd.d.size);
         }
         ctx.globalAlpha = 1;
+        mk('dust');
+        // 6. les cailloux de Pli (atlas « caillou » : cœur lumineux, bord brillant) ; ils se fondent dans l'appareil à leur retour
+        var fuse = 1 - smooth((p - 0.3) / 0.08);
+        for (var pi = 0; pi < (skipPeb ? 0 : P.length); pi++) {
+          var it = P[pi], g = it.g;
+          var alpha = smooth((p - g.j * 0.02) / 0.05) * fuse * edgeIn;
+          if (alpha <= 0.01) continue;
+          var up = clamp01((p - it.td) / (it.ta - it.td)), ep = easeIO(up), loosen = smooth((p - (it.td - 0.05)) / 0.05), xp, yp, rowp;
+          if (up <= 0) {   // encore sur la feuille : couleur papier qui se met à luire, il se détache doucement
+            xp = it.sx + it.bx * 0.3 * loosen; yp = it.sy + it.by * 0.3 * loosen;
+            if (it.eyes && loosen < 0.5) {   // les yeux sont d'encre : un petit point sombre, tant qu'il ne luit pas
+              ctx.globalAlpha = alpha; ctx.fillStyle = '#1C1C1C'; ctx.beginPath(); ctx.arc(xp, yp, it.sq * 0.8, 0, 6.2832); ctx.fill(); continue;
+            }
+            rowp = colorRow(PAPER_TO * loosen * 0.85);
+          } else {
+            var mp = 1 - ep; xp = mp * mp * mp * it.sx + 3 * mp * mp * ep * it.c1x + 3 * mp * ep * ep * it.c2x + ep * ep * ep * it.sx; yp = mp * mp * mp * it.sy + 3 * mp * mp * ep * it.c1y + 3 * mp * ep * ep * it.c2y + ep * ep * ep * it.sy;
+            rowp = colorRow(ep);
+          }
+          var glow = up <= 0 ? 0.25 + loosen * 0.75 : 1, sz = it.sq * (up > 0 && up < 1 ? 1 + Math.sin(Math.PI * up) * 0.15 : 1);
+          if (glow > 0.3) { ctx.globalAlpha = alpha * 0.22 * glow * g.lum; sprite(-1, rowp, xp, yp, sz * 1.8, 0); }
+          ctx.globalAlpha = alpha * (0.82 + 0.18 * g.lum); sprite(SP.ns + it.sh, rowp, xp, yp, sz, g.rot + g.spin * ep);
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, -box.left * dpr, -box.top * dpr);
+        ctx.globalAlpha = 1;
+        mk('pebbles');
         // Pli suit la même ligne de temps : la feuille se défait, la matière change sous les cailloux, l'appareil se refait
-        setDigital(p >= SWAP); setBody(bodyAt(p));
+        setDigital(p >= SWAP); if (!skipBody) setBody(bodyAt(p));
         if (run.dir === 'in' && p >= 0.36 && !run.posed) { run.posed = true; setState('display'); }   // refait : il présente le panneau qui se construit
       }
-      var run = { dir: dir, raf: 0, timer: null, t0: 0, done: done || null, handed: false, layer: cv, ghost: null };
-      run.p = function () { var el = (performance.now() - run.t0) / T; return clamp01(run.dir === 'in' ? el : 1 - el); };
+      var run = { dir: dir, T: T, raf: 0, timer: null, clock: 0, last: 0, start: 0, done: done || null, handed: false, layer: cv, ghost: null, cut: null, ft: [] };
+      run.p = function () { var f = run.clock / run.T; return clamp01(run.dir === 'in' ? f : 1 - f); };
+      // L'horloge de la transformation avance image par image, par pas bornés à 50 ms : une image lente ralentit un instant au lieu
+      // de faire sauter les cailloux, et un onglet qui revient ne « rattrape » pas d'un coup. Sur un appareil très lent, le pas monte
+      // à 250 ms passé 1,25 fois la durée prévue, pour que la transformation ne s'éternise pas.
+      run.tick = function (now) {
+        if (!run.last) { run.last = now; run.start = now - run.clock; return 0; }   // la préparation ne compte pas : l'horloge part à la première image
+        var gap = now - run.last, step = gap > 250 && document.hidden ? 16.7 : gap; run.last = now;
+        run.clock = Math.min(run.T, run.clock + Math.min(step, now - run.start > run.T * 1.25 ? 250 : 50));
+        return gap;
+      };
       run.stop = function () {
         cancelAnimationFrame(run.raf); clearTimeout(run.timer);
         if (cv.parentNode) cv.parentNode.removeChild(cv);
@@ -1154,11 +1401,11 @@
       // demi-tour : la même ligne de temps, parcourue dans l'autre sens à partir du point atteint
       run.flip = function (newDone) {
         var p = run.p();
-        run.dir = 'out'; run.t0 = performance.now() - (1 - p) * T; run.done = newDone || null;
+        run.dir = 'out'; run.T = Tout; run.clock = (1 - p) * Tout; run.start = performance.now() - run.clock; run.done = newDone || null;
         root.setAttribute('data-shatter', 'out'); bubble.classList.remove('pli-assembling');
-        clearTimeout(run.timer); run.timer = setTimeout(safety, p * T + 250);
+        armSafety();
         log('shatter', 'flip');
-        return Math.round(p * T);
+        return Math.round(p * Tout);
       };
       function finish() {
         if (shatterRun !== run) return;
@@ -1166,22 +1413,41 @@
         var reverse = run.dir === 'out', cb = run.done;
         if (!reverse && !run.handed) { run.handed = true; if (cb) cb(); cb = null; }
         run.stop();
+        if (perf) perf.done();
         root.removeAttribute('data-shatter');
         root.classList.add('pli-snap'); setBody(null); setDigital(!reverse);
         requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove('pli-snap'); }); });
         if (reverse && cb) cb();
       }
-      function safety() { finish(); }   // onglet en arrière-plan : requestAnimationFrame s'arrête, la minuterie termine proprement
+      // onglet en arrière-plan : requestAnimationFrame s'arrête, la minuterie termine proprement ; si les images arrivent encore,
+      // la transformation est seulement ralentie et la minuterie attend
+      function armSafety() { clearTimeout(run.timer); run.timer = setTimeout(safety, run.T - run.clock + 250); }
+      function safety() { if (shatterRun !== run) return; if (!document.hidden && performance.now() - run.last < 2000) armSafety(); else finish(); }
+      // Réduction en route : toutes les 300 ms (deux fois au plus), si le p90 de la durée d'image dépasse 18 ms,
+      // 40 % des cailloux s'effacent en 150 ms et les autres grossissent un peu (aucun saut visible)
+      function adapt(gap, now) {
+        if (!gap || !run.ft || (run.cut && run.cut.level >= 2) || now - run.start < 200) return;   // 200 ms de grâce : la première image envoie l'atlas à la carte graphique
+        run.ft.push(gap);
+        var waited = now - (run.cut ? run.cut.at : run.start), sorted = run.ft.slice().sort(function (a, b) { return a - b; });
+        var veryslow = run.ft.length >= 3 && sorted[run.ft.length >> 1] > 50;   // appareil très lent : décider sans attendre 6 images
+        if (!veryslow && (waited < 300 || run.ft.length < 6)) return;
+        var p90 = sorted[Math.floor(sorted.length * 0.9)];
+        run.ft = [];
+        if (p90 > 18) { run.cut = { level: (run.cut ? run.cut.level : 0) + 1, at: now }; cv.setAttribute('data-cut', String(run.cut.level)); log('shatter', 'reduce ' + run.cut.level); }
+      }
       function frame() {
         if (shatterRun !== run) return;
-        var p = run.p();
+        var now = performance.now(), gap = run.tick(now), p = run.p();
+        adapt(gap, now);
+        if (perf) perf.begin(p);
         draw(p);
-        if (run.dir === 'in' && p >= 0.95 && !run.handed) {
+        if (perf) { mk('dom'); perf.end(); }
+        if (run.dir === 'in' && p >= 1 - Math.max(0.05, 200 / run.T) && !run.handed) {
           // la vraie interface prend le relais sous le dessin, qui s'efface
           run.handed = true;
           var cb = run.done; run.done = null;
           if (cb) cb();
-          if (!bubble.hidden) crtAnim(bubble, true, 350);   // allumage vertical, sans fondu (tube cathodique)
+          if (!bubble.hidden) crtAnim(screen && screen.free ? screen.node : bubble, true, 220);   // allumage vertical de l'image, sans fondu (tube cathodique) ; la plaque est déjà là
         }
         if ((run.dir === 'in' && p >= 1) || (run.dir === 'out' && p <= 0)) { finish(); return; }
         run.raf = requestAnimationFrame(frame);
@@ -1193,26 +1459,48 @@
         Array.prototype.forEach.call(g.querySelectorAll('[id]'), function (e) { e.removeAttribute('id'); });
         Array.prototype.forEach.call(g.querySelectorAll('video,.pli-particles'), function (e) { e.parentNode.removeChild(e); });
         g.style.animation = 'none';
-        if (bubble.hasAttribute('data-free')) g.style.clipPath = 'inset(50% 0% 50% 0%)';   // l'écran libre est déjà refermé en ligne
+        if (bubble.hasAttribute('data-free')) Array.prototype.forEach.call(g.querySelectorAll('.pli-screen'), function (e) { e.style.visibility = 'hidden'; });   // l'image est déjà repliée : seule la plaque reste
         bubble.parentNode.insertBefore(g, bubble.nextSibling);
-        if (g.animate) g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.round(T * 0.05), easing: 'ease-in', fill: 'forwards' });
+        var gd = Math.max(200, Math.round(T * 0.05));   // fondu enchaîné d'au moins 200 ms avec la plaque dessinée
+        if (g.animate) g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: gd, easing: 'ease-in', fill: 'forwards' });
         run.ghost = g;
-        setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); }, Math.round(T * 0.05) + 80);
+        setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); }, gd + 80);
       }
-      run.t0 = performance.now();
+      run.start = performance.now(); run.last = 0;
+      if (perf) perf.setup(run.start - setupT0);
+      // Mesure seulement : rejoue la ligne de temps image par image (pas de 16,7 ms) et rend la plus grande part de pixels
+      // qui change d'une image à l'autre (une coupe sèche se voit comme un pic).
+      if (perf) global.__pliPerf.scrub = function (from, to) {
+        cancelAnimationFrame(run.raf); clearTimeout(run.timer);
+        var step = (to > from ? 1 : -1) * 16.7 / run.T, prev = null, worst = 0, at = from, n = 0;
+        var sm = document.createElement('canvas'), W = sm.width = Math.max(1, Math.round(cv.width / 4)), H = sm.height = Math.max(1, Math.round(cv.height / 4)), sx = sm.getContext('2d', { willReadFrequently: true });
+        for (var pp = from; step > 0 ? pp <= to + 1e-9 : pp >= to - 1e-9; pp += step) {
+          draw(clamp01(pp));
+          sx.clearRect(0, 0, W, H); sx.drawImage(cv, 0, 0, W, H);   // copie réduite : on ne relit jamais le grand canevas
+          var d = sx.getImageData(0, 0, W, H).data;
+          if (prev) {
+            var ch = 0, tot = 0;
+            for (var i = 0; i < d.length; i += 4) { tot++; if (Math.abs(d[i] - prev[i]) + Math.abs(d[i + 1] - prev[i + 1]) + Math.abs(d[i + 2] - prev[i + 2]) + Math.abs(d[i + 3] - prev[i + 3]) > 96) ch++; }
+            var fr = ch / tot; n++; if (fr > worst) { worst = fr; at = pp; }
+          }
+          prev = d;
+        }
+        run.raf = requestAnimationFrame(frame); armSafety();
+        return { worst: +worst.toFixed(3), at: +at.toFixed(3), frames: n };
+      };
       if (dir === 'in') setState('ready');   // il se ramasse avant de se défaire
       root.appendChild(cv);
       root.setAttribute('data-shatter', dir);
       shatterRun = run;
       draw(dir === 'in' ? 0 : 1);
       run.raf = requestAnimationFrame(frame);
-      run.timer = setTimeout(safety, T + 250);
+      armSafety();
       log('shatter', dir);
       return T;
     }
     // Fermer : la tablette se défait en cailloux qui refont Pli ; une feuille de papier, elle, se replie.
     function foldOrShatter() {
-      if (shatterRun && shatterRun.dir === 'out') return Math.round(shatterRun.p() * morphMs());
+      if (shatterRun && shatterRun.dir === 'out') return Math.round(shatterRun.p() * shatterRun.T);
       var wasTablet = tablet;
       tablet = false;
       if (shatterRun) return shatterRun.flip();          // fermé en route : les cailloux font demi-tour d'où ils sont
@@ -1242,9 +1530,12 @@
         var text = false;
         for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && c.nodeValue.trim()) { text = true; break; }
         if (!text && !/^(IMG|VIDEO|IFRAME|CANVAS|SVG|INPUT|SELECT|TEXTAREA|BUTTON)$/.test(tag)) continue;
-        if (el.closest && el.closest('[aria-hidden="true"]')) continue;
+        if (!text && el.closest && el.closest('[aria-hidden="true"]')) continue;   // image décorative ; un texte visible compte, même caché aux lecteurs d'écran
         var r = el.getBoundingClientRect();
         if (r.width <= 0 || r.height <= 0 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > V) continue;
+        // invisible (opacité 0, visibility:hidden, display:none d'un parent) : ne cache rien, la place est libre
+        // (ex. les salles inactives d'une page en calques superposés)
+        if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
         out.push(r);
       }
       return out;
@@ -1333,17 +1624,22 @@
       bubble.style.left = ''; bubble.style.top = ''; bubble.style.bottom = '';
     }
     // Avant de se transformer, Pli s'approche du panneau et se tourne vers lui : du côté où il ne cache aucun texte
-    // (lui aussi, casquette comprise), puis du côté le plus dégagé (marge de 40 px : un contenu qui s'allonge
-    // ne glissera pas sous lui), puis le moins de pas possible.
+    // (lui aussi, casquette comprise), puis du côté le plus dégagé au-dessus de lui (un contenu qui s'allonge,
+    // comme un journal, ne glissera pas sous lui), puis le moins de pas possible.
+    function headroom(obst, L, W, T) {   // distance jusqu'au premier texte situé au-dessus (plafonnée à 400 px)
+      var g = 400;
+      for (var j = 0; j < obst.length; j++) { var r = obst[j]; if (r.right > L && r.left < L + W && r.bottom <= T + 1) g = Math.min(g, T - r.bottom); }
+      return g;
+    }
     function approach(sc, go) {
       var f = sc.box, w = charW();
       if (!f || f.modal || posX == null) { faceCenter(); go(); return; }
-      var lr = launcher.getBoundingClientRect(), dx = lr.left - posX, obst = obstacles(), M = 40;
+      var lr = launcher.getBoundingClientRect(), dx = lr.left - posX, obst = obstacles();
       var cand = [f.left - w - 14, f.left + f.width + 14].filter(function (x) { return x >= 4 && x <= vw() - w - 4; }).map(function (x) {
-        var L = x + dx - 6, T = lr.top - 34, W = lr.width + 12, Hh = lr.height + 34;
-        return { x: x, a: coveredArea(obst, L, T, W, Hh), m: coveredArea(obst, L - M, T - M, W + 2 * M, Hh + M), d: Math.abs(x - posX) };
+        var T = lr.top - 34;
+        return { x: x, a: coveredArea(obst, x + dx - 6, T, lr.width + 12, lr.height + 34), g: headroom(obst, x + dx, lr.width, T), d: Math.abs(x - posX) };
       });
-      function better(b, a) { return b.a < a.a - 1 || (Math.abs(b.a - a.a) <= 1 && (b.m < a.m - 1 || (Math.abs(b.m - a.m) <= 1 && b.d < a.d))); }
+      function better(b, a) { return b.a < a.a - 1 || (Math.abs(b.a - a.a) <= 1 && (b.g > a.g + 8 || (Math.abs(b.g - a.g) <= 8 && b.d < a.d))); }
       var x = cand.length ? cand.reduce(function (a, b) { return better(b, a) ? b : a; }).x : posX;
       if (Math.abs(x - posX) < 60 || !motionOK()) { faceCenter(); go(); return; }
       walkTo(x, function () { if (screen !== sc) return; pinFree(sc); faceCenter(); go(); });
@@ -1381,6 +1677,7 @@
       var def = make(content, KIT);
       var node = h('div', { class: 'pli-screen', role: 'group', 'aria-label': content.title || null }, [h('div', { class: 'pli-screen-body' }, [def.el])]);
       if (def.aspect) node.style.setProperty('--pli-aspect', String(def.aspect));
+      if (def.media) node.setAttribute('data-media', '');   // vidéo : les racines de la plaque restent visibles à 30 %
       screen = { def: def, node: node, title: content.title || '', free: digital };   // écran numérique : place libre dans la page
       sheetEl().appendChild(node);
       if (def.media) def.media.addEventListener('ended', function () { if (screen && screen.def === def) later(dismiss, 900); });   // fin : retour au papier
@@ -1390,6 +1687,7 @@
         settleScreen(screen);
         bubble.classList.add('pli-assembling');
         var sc = screen;
+        prewarmAtlas();                                 // l'atlas des cailloux est prêt avant le premier mouvement
         approach(sc, function () {
           if (screen !== sc) return;
           shatter('in', bodyBox(), sheetBox(), function () { bubble.classList.remove('pli-assembling'); if (screen === sc) screenReady(); });
@@ -1454,9 +1752,9 @@
       if (sc.def.onHide) sc.def.onHide();
       if (!motionOK() || !sheet || (shatterRun && shatterRun.dir === 'in')) { finishDismiss(); return; }   // fermé pendant l'assemblage : les cailloux font demi-tour
       bubble.setAttribute('data-phase', 'unscreen'); spawnParticles('px', 14);   // le contenu s'éteint, les pixels se défont
-      if (bubble.hasAttribute('data-free')) {                                     // écran libre : il se referme en une ligne, puis les cailloux rentrent
-        crtAnim(bubble, false, 300);
-        later(finishDismiss, 300); return;
+      if (bubble.hasAttribute('data-free')) {   // écran libre (storyboard, image 8) : l'image se replie en une ligne, la plaque reste ;
+        crtAnim(sc.node, false, 180);           // puis un trou s'ouvre du centre vers les bords et libère les cailloux, le centre d'abord
+        later(finishDismiss, 180); return;
       }
       later(finishDismiss, 180);                                                 // puis l'écran se brise et reconstruit Pli
     }
@@ -1465,6 +1763,8 @@
       var sc = screen;
       if (!sc) return;
       screen = null;
+      clearCrt();
+      bubble.classList.remove('pli-assembling');   // fermé pendant que Pli marchait vers le panneau : plus rien à assembler
       if (sc.def.onDestroy) sc.def.onDestroy();
       if (sc.node.parentNode) sc.node.parentNode.removeChild(sc.node);
       clearFree();
@@ -1591,7 +1891,7 @@
     function renderBubble(parts, opts) {
       opts = opts || {};
       var wasOpen = bubbleOpen();
-      if (!wasOpen) { if (shatterRun) cancelShatter(); tablet = !!opts.tablet; }   // une nouvelle ouverture choisit sa forme
+      if (!wasOpen) { if (shatterRun) cancelShatter(); tablet = !!opts.tablet; unpeek(); clearCrt(); }   // une nouvelle ouverture choisit sa forme
       clearTimeout(writeTimer);
       clearMorph(); if (screen) teardownScreen();
       clearFree();
@@ -1766,9 +2066,12 @@
       var setM = function (e) { L.motion = e.target.value === 'on'; persist(); syncMotion(); log('motion', L.motion); };
       renderBubble([
         h('fieldset', { class: 'pli-fieldset' }, [h('legend', { text: T('freq') }),
+          radio(nameF, 'chatty', T('freqChatty'), L.freq === 'chatty', setF),
           radio(nameF, 'normal', T('freqNormal'), L.freq === 'normal', setF),
           radio(nameF, 'discreet', T('freqDiscreet'), L.freq === 'discreet', setF),
           radio(nameF, 'silent', T('freqSilent'), L.freq === 'silent', setF)]),
+        h('label', { class: 'pli-opt' }, [h('input', { type: 'checkbox', checked: !!L.retro, onchange: function (e) { setRetro(e.target.checked); } }), h('span', { text: T('retro') })]),
+        h('label', { class: 'pli-opt' }, [h('input', { type: 'checkbox', checked: !!L.mini, onchange: function (e) { minimize(e.target.checked); } }), h('span', { text: T('mini') })]),
         h('fieldset', { class: 'pli-fieldset' }, [h('legend', { text: T('motion') }),
           radio(nameM, 'on', T('motionOn'), L.motion !== false, setM),
           radio(nameM, 'off', T('motionOff'), L.motion === false, setM)]),
@@ -1816,9 +2119,10 @@
     }
     function route(tip) {
       var lvl = tip.rule.level || 'hint';
-      var f = FREQ[L.freq];
+      var f = freq();
       if (current && current.rule.id === tip.rule.id) return;           // déjà affiché
-      var canSpeak = !isMuted() && f.levels.indexOf(lvl === 'praise' ? 'hint' : lvl) !== -1 && (lvl === 'praise' || S.spoken < f.budget);
+      var canSpeak = !isMuted() && f.levels.indexOf(lvl === 'praise' ? 'hint' : lvl) !== -1 && (lvl === 'praise' || S.spoken < f.budget)
+        && (!L.mini || lvl === 'blocker');   // réduit : seules les erreurs sont dites, le reste devient un signal
       if (lvl === 'praise') {
         // Félicitations : seulement si la bulle est libre et l'utilisateur sortait d'une difficulté.
         if (canSpeak && !bubbleOpen()) speakSoon(tip, true);
@@ -1846,7 +2150,7 @@
         pendingTip = null;
         if (busyFor(tip) || isMuted()) { if (!isPraise) route(tip); return; }
         if (isStale(tip)) { log('resolved', tip.rule.id); return; }   // corrigé pendant qu'on attendait la pause
-        if (!isPraise && (tip.rule.level || 'hint') === 'hint' && o.glance > 0 && tip.detail && tip.detail.el && !tip.glanced && !bubbleOpen()) {
+        if (!isPraise && (tip.rule.level || 'hint') === 'hint' && o.glance > 0 && !freq().direct && tip.detail && tip.detail.el && !tip.glanced && !bubbleOpen()) {
           tip.glanced = true; startGlance(tip); return;
         }
         if (!isPraise) { S.spoken++; persist(); }
@@ -1895,13 +2199,23 @@
       }
       log('unmute');
     }
-    function setFrequency(f) { if (!FREQ[f]) return; L.freq = f; persist(); updateLabel(); log('freq', f); }
+    function setFrequency(f) { if (!FREQ[f] || f === 'retro') return; L.freq = f; persist(); updateLabel(); log('freq', f); }
+    function setRetro(on) { L.retro = !!on; persist(); log('retro', L.retro); }
+    // Réduit : Pli reste dans son coin, plus petit ; il ne marche plus jusqu'aux champs et ne dit spontanément que les erreurs.
+    function minimize(on) {
+      L.mini = on === undefined ? true : !!on; persist();
+      root.toggleAttribute('data-mini', L.mini);
+      if (!bubbleOpen()) setX(restX(), 0);
+      log('mini', L.mini);
+    }
     function forget() { store.clear(); L = store.local; S = store.session; L.freq = 'normal'; L.rules = {}; L.stats = {}; S.shown = {}; S.spoken = 0; persist(); queue = []; syncMotion(); updateLabel(); setState('idle'); log('forget'); }
 
     function userOpen() {
       if (isMuted()) { unmute(); if (!bubbleOpen()) showHelp(); return; }
       showHelp();
     }
+    launcher.addEventListener('focus', function () { if (launcher.matches(':focus-visible')) unpeek(); });   // au clavier, il sort du bord pour être vu
+    launcher.addEventListener('blur', function () { relocateSoon(300); });
     launcher.addEventListener('click', function () {
       if (now() - dragEndAt < 350) return;          // c'était la fin d'un geste, pas un clic
       if (shatterRun) return;                       // transformation en cours : un clic de plus ne la contredit pas (Échap, lui, ferme toujours)
@@ -2009,11 +2323,12 @@
 
     /* --- La marque et le regard suivent le champ quand la page défile --- */
     on(global, 'scroll', schedulePlace, true);
+    on(global, 'scroll', function () { relocateSoon(); }, true);   // la page a bougé sous lui : sa place cache-t-elle du texte ?
     on(global, 'resize', schedulePlace);
     on(global, 'resize', function () {
       if (drag) return;
       if (bubbleOpen()) setX(clampX(posX), 0);
-      else setX(isMuted() ? edgeX() : homeX(), 0);
+      else setX(restX(), 0);
       faceCenter(); layoutScreen();
     });
 
@@ -2096,11 +2411,13 @@
     if (L.mutedUntil && L.mutedUntil !== 'forever' && L.mutedUntil <= now()) { L.mutedUntil = null; persist(); }
     state = '';
     root.setAttribute('data-home', homeSide());
+    if (L.mini) root.setAttribute('data-mini', '');
     setState(isMuted() ? 'sleep' : 'idle');
     if (o.intro && !L.introduced && !isMuted() && motionOK()) {
       setX(homeSide() === 'left' ? -charW() : vw(), 0);      // première visite : il entre en marchant
-      setTimeout(function () { walkTo(homeX()); }, 250);
+      setTimeout(function () { walkTo(restX()); }, 250);
     } else setX(isMuted() ? edgeX() : homeX(), 0);
+    relocateSoon(900);   // la page a fini de se mettre en place
     faceCenter();
     if (motionOK()) setTimeout(function () { launcher.classList.add('pli-blink'); }, 400);
     scheduleBlink();
@@ -2128,15 +2445,27 @@
       setContext: function (c, data) {
         if (ctx.context === c && !data) return;
         ctx.context = c; if (data) ctx.data = data;
+        relocateSoon();
         queue = queue.filter(function (q) { return !q.rule.context || q.rule.context === c; });
         // Un conseil propre à l'écran précédent n'a plus de sens sur le nouvel écran.
         if (current && current.rule.context && current.rule.context !== c) close(false);
         updateLabel(); if (!queue.length && state === 'notice') setState('idle');
         log('context', c);
+        if (L.retro && !isMuted() && c) {
+          var label = (data && data.label) || c;
+          if (!emit('context:enter', { context: c, label: label })) route({ rule: { id: 'pli-retro-' + c, context: c, level: 'hint', maxShows: 1, text: T('retroOffer', label),   // propre à cet écran : oubliée si on le quitte
+            why: function () { return T('retro'); },
+            actions: [{ label: T('retroYes'), keepOpen: true, run: function () { showHelp(); } }, { label: T('retroNo'), run: function () { } }] }, detail: {} });
+        }
       },
       setState: setState,
       mute: mute, unmute: unmute, isMuted: isMuted,
       setFrequency: setFrequency, getFrequency: function () { return L.freq; },
+      setRetro: setRetro, isRetro: function () { return !!L.retro; },
+      relocate: function () { return relocate(); },
+      minimize: function (on) { minimize(on === undefined ? true : on); }, restore: function () { minimize(false); }, isMinimized: function () { return !!L.mini; },
+      setTheme: function (t) { root.setAttribute('data-theme', t || 'light'); },
+      pause: function (on) { hostPaused = on === undefined ? true : !!on; syncMotion(); },
       addRules: function (rs) { o.rules = o.rules.concat(rs); },
       forget: forget,
       present: present,
@@ -2149,14 +2478,14 @@
         s.said = said;
         s.actionRate = said ? Math.round(100 * (s.action || 0) / said) : 0;          // part des conseils suivis d'une action
         s.rejectRate = said ? Math.round(100 * ((s.dismiss || 0) + (s.useless || 0)) / said) : 0;
-        s.spokenThisSession = S.spoken; s.budget = FREQ[L.freq].budget; s.frequency = L.freq;
+        s.spokenThisSession = S.spoken; s.budget = freq().budget; s.frequency = L.freq; s.retro = !!L.retro; s.mini = !!L.mini; s.place = spot;
         return s;
       },
       resetStats: function () { L.stats = {}; persist(); },
       get state() { return state; },
       get context() { return ctx; },
       destroy: function () {
-        clearTimeout(speakTimer); clearTimeout(idleTimer); clearTimeout(blinkTimer); clearTimeout(glanceTimer); clearTimeout(typingTimer); clearTimeout(walkTimer); clearTimeout(homeTimer);
+        clearTimeout(speakTimer); clearTimeout(idleTimer); clearTimeout(blinkTimer); clearTimeout(glanceTimer); clearTimeout(typingTimer); clearTimeout(walkTimer); clearTimeout(homeTimer); clearTimeout(spotTimer);
         if (frame) cancelAnimationFrame(frame);
         if (curiousFrame) cancelAnimationFrame(curiousFrame);
         listeners.forEach(function (l) { l[0].removeEventListener(l[1], l[2], l[3]); });
@@ -2170,5 +2499,5 @@
     return api;
   }
 
-  global.Pli = { registerContent: function (type, fn, opts) { CONTENT[type] = fn; if (opts && opts.digital) DIGITAL[type] = true; else delete DIGITAL[type]; }, create: create, i18n: I18N, svg: SVG, css: CSS, version: '0.11.0' };
+  global.Pli = { registerContent: function (type, fn, opts) { CONTENT[type] = fn; if (opts && opts.digital) DIGITAL[type] = true; else delete DIGITAL[type]; }, create: create, i18n: I18N, svg: SVG, css: CSS, version: '0.13.0' };
 })(typeof window !== 'undefined' ? window : this);

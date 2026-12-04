@@ -85,9 +85,11 @@ Pli reste **papier par défaut**. Cliquer sur Pli, Alt+Maj+B, soulever ou `open(
 
 ## La signature : Pli se défait en cailloux de lumière
 
+**Depuis la version 0.12.0 (option A) :** Pli reste à sa taille et se refait sur place en petit appareil noir aux circuits cyan ; la nuée construit un **panneau vidéo séparé** (au plus 30 % de la largeur), posé dans une zone vide à côté de lui, sans cacher ni texte ni contrôle ; Pli marche jusqu'au panneau, du côté libre, et le présente de la main. À la fin ou à la fermeture, le panneau se défait et Pli redevient papier. Sur téléphone, s'il n'y a pas de place libre : fenêtre modale dans l'écran, croix bien visible, Échap. Le paragraphe suivant décrit la version 0.11.0 (historique).
+
 Quand un contenu numérique s'ouvre (version 0.11.0, d'après la vidéo de référence) : Pli se défait. Sa feuille, ses **jambes, pieds, bras, mains** et son ombre deviennent une **nuée d'environ 4 700 petits cailloux** (environ 1 500 sur mobile), or d'abord (`#E8B54A`), cyan ensuite (`#35E3E0`). Ils volent en un **arc commun** vers un **écran libre**, qui ne suit pas Pli et **ne couvre jamais le texte de la page** : il se pose dans la plus grande place vide (casquette et pieds compris), s'y adapte en taille (au plus 40 % de la largeur, au moins 200 px), au plus près de 72 % × 41 %. Pendant l'écran, Pli n'a plus de jambes à sa place : ses pieds sont sous l'écran. Là, les cailloux dessinent d'abord le **contour** de l'écran, puis remplissent la surface : une **plaque sombre** (`#0D1311`) se révèle en anneau du bord vers le centre, avec des **pistes vertes** (`#3BE38A`) qui partent des bords. L'écran **s'allume comme un tube cathodique** (ouverture verticale, sans fondu). Les **pieds** de Pli restent sous le bord bas de l'écran, sa casquette au-dessus.
 
-- Durée : **5,2 s** par défaut (option `morphMs`). Exception voulue à la règle 10 (voir `CLAUDE.md`).
+- Durée : **3,6 s** à l’aller par défaut (option `morphMs`), 70 % de ce temps au retour (≈ 2,5 s). Exception voulue à la règle 10 (voir `CLAUDE.md`).
 - Limite connue : sur un téléphone où le texte occupe toute la largeur, il n'existe pas de place vide ; l'écran cache alors le moins de texte possible (BUG-020).
 - Limite connue : la fermeture joue le retour en ligne de l'écran, puis rentre les cailloux ; le « trou » du centre de la vidéo n'est pas encore reproduit (voir `docs/implementation-control/BUG-LOG.md`, BUG-016).
 - **Fermer en route** (Échap, croix, `closeVideo()`) : les cailloux font demi-tour depuis le point atteint.
@@ -127,11 +129,11 @@ Un type renvoie `{ el, aspect?, maxWidth?, focus?, media?, onShow?, onHide?, onD
 
 ## API
 
-`emit(type, detail)`, `say(texte, options)`, `open()`, `close()`, `setContext(nom, data)`, `mute('15'|'session'|'forever')`, `unmute()`, `isMuted()`, `setFrequency('normal'|'discreet'|'silent')`, `getFrequency()`, `addRules(regles)`, `present(contenu)`, `dismiss()`, `showVideo(video)`, `closeVideo()`, `stats()`, `resetStats()`, `forget()`, `destroy()`.
+`emit(type, detail)`, `say(texte, options)`, `open()`, `close()`, `setContext(nom, data)`, `mute('15'|'session'|'forever')`, `unmute()`, `isMuted()`, `setFrequency('chatty'|'normal'|'discreet'|'silent')`, `getFrequency()`, `setRetro(bool)` (mode d'antan : il propose son aide à chaque nouvel écran), `isRetro()`, `minimize()` / `restore()` / `isMinimized()` (tout petit : seules les erreurs sont dites), `setTheme(t)`, `pause(bool)` (l'application met ses animations en pause), `relocate()`, `addRules(regles)`, `present(contenu)`, `dismiss()`, `showVideo(video)`, `closeVideo()`, `stats()`, `resetStats()`, `forget()`, `destroy()`.
 
 Global : `Pli.registerContent(type, rendu)` ajoute un type de contenu sans toucher à `pli.js`.
 
-Options de `Pli.create` : `name`, `lang` (`fr`, `en`, `ar`), `position` (`end` ou `start`), `rules`, `typingPause`, `idleDelay`, `autoSensors`, `shortcut`, `blink`, `intro`, `storageKey`, `trackRoutes`, `routeContext`, `theme`, `bookmark`, `glance`, `gestures`, `morphMs` (durée de la transformation, 5200 ms), `onEvent` (journal).
+Options de `Pli.create` : `name`, `lang` (`fr`, `en`, `ar`), `position` (`end` ou `start`), `rules`, `typingPause`, `idleDelay`, `autoSensors`, `shortcut`, `blink`, `intro`, `storageKey`, `trackRoutes`, `routeContext`, `theme`, `bookmark`, `glance`, `gestures`, `morphMs` (durée de la transformation, 3600 ms ; retour à 70 %), `avoidText` (au repos, il se poste là où il ne cache aucun texte : place libre au sol, sinon en petit, sinon reculé hors du bord, seule une bande de 24 px dépassant ; défaut `false`), `onEvent` (journal).
 
 Thème : surcharger les variables CSS `--pli-back`, `--pli-hole`, `--pli-line`, `--pli-eye`, `--pli-accent`. Le CSS de Pli est injecté **après** le vôtre : augmentez la spécificité, par exemple `html .pli-root { --pli-accent: #2f6b3a; }`.
 

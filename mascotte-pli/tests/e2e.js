@@ -90,14 +90,14 @@ function check(name, ok, info) { console.log((ok ? '✓ ' : '✗ ') + name + (ok
   const r = await browser.newPage(); r.on('pageerror', (e) => errors.push(e.message));
   // recouvrement de la bulle avec du texte ou des contrôles, mesuré dans la page (même règle que obstacles() dans pli.js)
   await r.evaluateOnNewDocument(() => {
-    window.textOverlap = function (bub) {
-      const b = bub.getBoundingClientRect(); let n = 0;
+    window.textOverlap = function (bub, m) {
+      const b = bub.getBoundingClientRect(); let n = 0; m = m == null ? 6 : m;
       document.body.querySelectorAll('*').forEach((el) => {
         if (el.closest('.pli-root') || /^(SCRIPT|STYLE|NOSCRIPT)$/.test(el.tagName)) return;
         let t = false; for (let c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && c.nodeValue.trim()) t = true;
         if (!t && !/^(IMG|VIDEO|INPUT|SELECT|TEXTAREA|BUTTON)$/.test(el.tagName)) return;
         const q = el.getBoundingClientRect();
-        if (q.width > 0 && q.height > 0 && b.left < q.right + 6 && b.right > q.left - 6 && b.top < q.bottom + 6 && b.bottom > q.top - 6) n++;
+        if (q.width > 0 && q.height > 0 && b.left < q.right + m && b.right > q.left - m && b.top < q.bottom + m && b.bottom > q.top - m) n++;
       });
       return n;
     };
@@ -194,6 +194,21 @@ function check(name, ok, info) { console.log((ok ? '✓ ' : '✗ ') + name + (ok
   check('inquiet : il retient son chapeau à deux mains', pose.concern, JSON.stringify(pose));
   check('« Chut » : adossé au coin, chapeau sur les yeux, assez grand pour être vu', /matrix/.test(pose.sleepHat) && pose.sleepSize >= 44, JSON.stringify(pose));
 
+  // T-10 : un même personnage, deux matières (papier : encre sur papier blanc ; numérique : appareil noir aux yeux cyan)
+  const mat = await r.evaluate(async () => {
+    const root = document.querySelector('.pli-root'), q = (s) => document.querySelector('.pli-launcher ' + s), cs = (s) => getComputedStyle(q(s));
+    pli.setState('idle'); await new Promise((res) => setTimeout(res, 400));
+    const look = () => ({ eye: cs('.pli-eyes-open ellipse').fill, glow: cs('.pli-eyes-open ellipse').filter, page: cs('.pli-page').fill, w: Math.round(q('.pli-svg').getBoundingClientRect().width) });
+    const paper = Object.assign(look(), { back: getComputedStyle(root).getPropertyValue('--pli-back').trim().toUpperCase(), palms: document.querySelectorAll('.pli-launcher .pli-palm').length, roundHands: document.querySelectorAll('.pli-launcher .pli-arm circle').length });
+    root.setAttribute('data-digital', '');
+    const digital = look();
+    root.removeAttribute('data-digital');
+    return { paper, digital };
+  });
+  check('mode papier : papier blanc, encre noire, aucune lueur', mat.paper.back === '#FBFAF7' && mat.paper.eye === 'rgb(28, 28, 28)' && mat.paper.glow === 'none' && !/grad-d/.test(mat.paper.page), JSON.stringify(mat.paper));
+  check('mains en papier dans le prolongement des bras (pas de boules)', mat.paper.palms === 2 && mat.paper.roundHands === 0, JSON.stringify(mat.paper));
+  check('mode numérique : même silhouette et même taille, appareil noir, yeux cyan lumineux', /grad-d/.test(mat.digital.page) && mat.digital.eye === 'rgb(111, 243, 232)' && mat.digital.glow !== 'none' && mat.digital.w === mat.paper.w, JSON.stringify(mat.digital));
+
   // La page se déplie : le message s'écrit sur Pli lui-même
   await r.evaluate(() => pli.addRules([
     { id: 't-write', on: 'test:write', level: 'hint', text: 'Ce champ est facultatif : vous pouvez le laisser vide et passer au suivant.', maxShows: 9, maxDismiss: 9 },
@@ -238,17 +253,21 @@ function check(name, ok, info) { console.log((ok ? '✓ ' : '✗ ') + name + (ok
     const mo = new MutationObserver(() => { const p = bub.dataset.phase; if (p && seen[seen.length - 1] !== p) seen.push(p); });
     mo.observe(bub, { attributes: true, attributeFilter: ['data-phase'] });
     [...document.querySelectorAll('.pli-btn')].find((b) => b.textContent === 'Voir la vidéo').click();
-    await new Promise((r) => setTimeout(r, 1100));
+    // Pli s'approche du panneau (marche < 1 s), puis se transforme : on attend la fin, pas un délai fixe
+    await new Promise((res) => { const t0 = performance.now(), root = document.querySelector('.pli-root'); const k = () => ((!root.hasAttribute('data-shatter') && !root.hasAttribute('data-walk') && !bub.classList.contains('pli-assembling') && performance.now() - t0 > 300) || performance.now() - t0 > 5000) ? res() : setTimeout(k, 30); k(); });
+    await new Promise((r) => setTimeout(r, 100));
     mo.disconnect();
-    const sheet = bub.querySelector('.pli-sheet'), v = bub.querySelector('.pli-screen video');
-    const overlap = window.textOverlap(bub);
-    return { overlap, seen, sameElement: !!sheet && sheet.isConnected, hidden: bub.hidden, mode: bub.dataset.mode, src: v && v.getAttribute('src'), controls: v && v.controls,
-      fold: !!bub.querySelector('.pli-fold'), hat: !!bub.querySelector('.pli-sheet-hat'), hands: bub.querySelectorAll('.pli-hand').length, face: !!bub.querySelector('.pli-sheet-face'),
-      width: sheet.getBoundingClientRect().width, focus: bub.contains(document.activeElement), state: pli.state, devices: document.querySelectorAll('.pli-device').length };
+    const sheet = bub.querySelector('.pli-sheet'), v = bub.querySelector('.pli-screen video'), vis = (s) => { const e = bub.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; };
+    const overlap = window.textOverlap(bub), la = document.querySelector('.pli-launcher'), lr = la.getBoundingClientRect(), br = bub.getBoundingClientRect();
+    return { overlap, pliOverlap: window.textOverlap(la, 0), seen, sameElement: !!sheet && sheet.isConnected, hidden: bub.hidden, mode: bub.dataset.mode, src: v && v.getAttribute('src'), controls: v && v.controls,
+      fold: vis('.pli-fold'), hat: vis('.pli-sheet-hat'), hands: [...bub.querySelectorAll('.pli-hand')].filter((e) => getComputedStyle(e).display !== 'none').length, face: vis('.pli-sheet-face'),
+      digital: document.querySelector('.pli-root').hasAttribute('data-digital'), body: getComputedStyle(la.querySelector('.pli-body')).opacity, pliW: Math.round(lr.width),
+      gap: Math.round(Math.max(br.left - lr.right, lr.left - br.right)), free: bub.getAttribute('data-free'),
+      width: sheet.getBoundingClientRect().width, vw: innerWidth, focus: bub.contains(document.activeElement), state: pli.state, devices: document.querySelectorAll('.pli-device').length };
   });
-  check('la vidéo : la feuille ouverte devient l’écran (même élément, pas d’appareil ajouté)', phases.seen.join('>') === 'screen' && phases.sameElement && !phases.hidden && phases.devices === 0, JSON.stringify(phases));
-  check('l’écran garde l’identité du papier : coin corné, chapeau, mains, yeux', phases.fold && phases.hat && phases.hands === 2 && phases.face, JSON.stringify(phases));
-  check('l’écran montre la vidéo (contrôles), dans une zone sans texte, à la taille de la place libre (≥ 200 px)', phases.mode === 'screen' && /linux-3-etapes\.webm$/.test(phases.src) && phases.controls && phases.width >= 200 && phases.overlap === 0, JSON.stringify(phases));
+  check('la vidéo : la feuille ouverte devient le panneau (même élément, pas d’appareil ajouté)', phases.seen.join('>') === 'screen' && phases.sameElement && !phases.hidden && phases.devices === 0, JSON.stringify(phases));
+  check('option A : Pli reste à sa taille, devenu appareil, et présente un panneau séparé (coin corné ; ni chapeau, ni visage, ni mains dans le panneau)', phases.digital && phases.body === '1' && phases.pliW === 68 && phases.free === '' && phases.gap >= 0 && phases.gap <= 60 && phases.fold && !phases.hat && phases.hands === 0 && !phases.face, JSON.stringify(phases));
+  check('le panneau montre la vidéo (contrôles), dans une zone sans texte, ≤ 30 % de la largeur ; Pli ne cache aucun texte', phases.mode === 'screen' && /linux-3-etapes\.webm$/.test(phases.src) && phases.controls && phases.width >= 200 && phases.width <= 0.3 * phases.vw + 1 && phases.overlap === 0 && phases.pliOverlap === 0, JSON.stringify(phases));
   check('le focus va à la vidéo, Pli est en état « affichage »', phases.focus && (phases.state === 'display' || phases.state === 'think'), JSON.stringify(phases));
   const ret = await r.evaluate(async () => {
     const bub = document.querySelector('.pli-bubble'), seen = [];
@@ -343,25 +362,32 @@ function check(name, ok, info) { console.log((ok ? '✓ ' : '✗ ') + name + (ok
     const root = document.querySelector('.pli-root'), bub = document.querySelector('.pli-bubble'), body = () => getComputedStyle(document.querySelector('.pli-launcher .pli-body')).opacity;
     const legs = () => getComputedStyle(document.querySelector('.pli-legs')).opacity, cv = () => document.querySelectorAll('.pli-morph');
     const out = {};
+    const digital = () => root.hasAttribute('data-digital');
+    const until = (f, max) => new Promise((res) => { const t0 = performance.now(); const k = () => (f() || performance.now() - t0 > max) ? res(Math.round(performance.now() - t0)) : setTimeout(k, 20); k(); });
     pli.open(); await W(500);
-    pli.showVideo('media/linux-3-etapes.webm', { title: 'T', autoplay: false }); await W(60);
+    pli.showVideo('media/linux-3-etapes.webm', { title: 'T', autoplay: false });
+    out.approach = await until(() => root.getAttribute('data-shatter') === 'in', 2500);   // Pli marche d'abord jusqu'au panneau (< 1 s)
+    await W(40);
     const c = cv()[0];
-    out.start = { layers: cv().length, n: c && +c.dataset.n, dust: c && +c.dataset.dust, grain: c && +c.dataset.grain, dir: root.getAttribute('data-shatter'), legs: +legs(), assembling: bub.classList.contains('pli-assembling') };
+    out.start = { layers: cv().length, n: c && +c.dataset.n, dust: c && +c.dataset.dust, grain: c && +c.dataset.grain, dir: root.getAttribute('data-shatter'), legs: +legs(), body: +body(), digital: digital(), assembling: bub.classList.contains('pli-assembling') };
     { const fr = bub.getBoundingClientRect(); out.start.overlap = window.textOverlap(bub); out.start.free = bub.hasAttribute('data-free'); out.start.fr = { w: fr.width / innerWidth, cx: (fr.left + fr.width / 2) / innerWidth, cy: (fr.top + fr.height / 2) / innerHeight }; }
     await W(1500);
-    out.flight = { layers: cv().length, body: +body(), legs: +legs(), dir: root.getAttribute('data-shatter') };
+    out.flight = { layers: cv().length, body: +body(), legs: +legs(), digital: digital(), dir: root.getAttribute('data-shatter') };
     document.querySelector('.pli-launcher').click();   // un clic de plus pendant la transformation est ignoré
     out.clickIgnored = !bub.hidden && root.getAttribute('data-shatter') === 'in';
     await W(1500);
     out.mid = { layers: cv().length, dir: root.getAttribute('data-shatter') };
     await W(2600);
-    out.built = { layers: cv().length, mode: bub.dataset.mode, visible: !bub.hidden && getComputedStyle(bub).opacity === '1', focus: bub.contains(document.activeElement), attr: root.hasAttribute('data-shatter') };
+    { const lr = document.querySelector('.pli-launcher').getBoundingClientRect(), br = bub.getBoundingClientRect();
+      out.built = { layers: cv().length, mode: bub.dataset.mode, visible: !bub.hidden && getComputedStyle(bub).opacity === '1', focus: bub.contains(document.activeElement), attr: root.hasAttribute('data-shatter'),
+        digital: digital(), body: body(), legs: legs(), pliW: Math.round(lr.width), gap: Math.round(Math.max(br.left - lr.right, lr.left - br.right)), pliOverlap: window.textOverlap(document.querySelector('.pli-launcher'), 0) }; }
     document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await W(400);
-    out.close = { layers: cv().length, n: cv()[0] && +cv()[0].dataset.n, dir: root.getAttribute('data-shatter'), hidden: bub.hidden, body: +body() };
+    out.close = { layers: cv().length, n: cv()[0] && +cv()[0].dataset.n, dir: root.getAttribute('data-shatter'), hidden: bub.hidden, body: +body(), digital: digital() };
     await W(5600);
-    out.rebuilt = { layers: cv().length, body: body(), legs: legs(), attr: root.hasAttribute('data-shatter'), ghosts: document.querySelectorAll('.pli-ghost').length };
+    out.rebuilt = { layers: cv().length, body: body(), legs: legs(), digital: digital(), attr: root.hasAttribute('data-shatter'), ghosts: document.querySelectorAll('.pli-ghost').length };
     // fermer en route : les cailloux font demi-tour depuis le point atteint
-    pli.showVideo('media/linux-3-etapes.webm', { title: 'U', autoplay: false }); await W(2000);
+    pli.showVideo('media/linux-3-etapes.webm', { title: 'U', autoplay: false });
+    await until(() => root.getAttribute('data-shatter') === 'in', 2500); await W(2000);
     const t0 = performance.now();
     pli.closeVideo();
     await new Promise((res) => { const k = () => (!document.querySelector('.pli-morph') || performance.now() - t0 > 9000) ? res() : setTimeout(k, 50); k(); });
@@ -374,16 +400,22 @@ function check(name, ok, info) { console.log((ok ? '✓ ' : '✗ ') + name + (ok
     }
     await W(6000);
     out.repeat = { maxLayers, layers: cv().length, hidden: bub.hidden, body: body(), assembling: !!document.querySelector('.pli-assembling') };
+    // rouvrir Pli après l'écran : la feuille doit être visible (l'extinction de l'écran ne doit pas rester accrochée à la bulle)
+    document.querySelector('.pli-launcher').click(); await W(600);
+    { const sh = bub.querySelector('.pli-sheet'), sr = sh ? sh.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 }, e = document.elementFromPoint(sr.left + sr.width / 2, sr.top + Math.min(sr.height / 2, 30));
+      out.reopen = { hidden: bub.hidden, clip: getComputedStyle(bub).clipPath, h: Math.round(sr.height), hit: !!(e && bub.contains(e)) }; }
+    document.querySelector('.pli-launcher').click(); await W(500);
     return out;
   });
-  check('une vidéo fait défaire Pli en cailloux : un seul canevas, 4 700 cailloux de nuée (membres compris), Pli encore là au départ, jambes retirées de la page', seg.start.layers === 1 && seg.start.n >= 4700 && seg.start.grain === 4700 && seg.start.dust >= 150 && seg.start.dir === 'in' && seg.start.legs < 0.05 && seg.start.assembling, JSON.stringify(seg.start));
-  check('en vol : le corps et les jambes ont disparu de leur place ; les cailloux voyagent', seg.flight.layers === 1 && seg.flight.body < 0.05 && seg.flight.legs < 0.05 && seg.flight.dir === 'in' && seg.mid.layers === 1, JSON.stringify({ f: seg.flight, m: seg.mid }));
+  check('une vidéo fait défaire Pli en cailloux : un seul canevas, 2 600 cailloux de nuée (1 690 sur un appareil modeste) plus ceux de Pli, Pli encore entier et en papier au départ', seg.approach < 2500 && seg.start.layers === 1 && seg.start.n > seg.start.grain && seg.start.grain >= 1690 && seg.start.grain <= 2600 && seg.start.dust >= 150 && seg.start.dir === 'in' && seg.start.legs > 0.95 && seg.start.body > 0.95 && !seg.start.digital && seg.start.assembling, JSON.stringify(seg));
+  check('en vol : Pli s’est refait sur place en appareil numérique ; les cailloux voyagent vers le panneau', seg.flight.layers === 1 && seg.flight.digital && seg.flight.legs === seg.flight.body && seg.flight.dir === 'in' && seg.mid.layers === 1, JSON.stringify({ f: seg.flight, m: seg.mid }));
   check('pendant la transformation, un clic de plus est ignoré', seg.clickIgnored, JSON.stringify(seg));
-  check('l’écran construit devient la tablette : interface visible, focus dedans, canevas retiré', seg.built.layers === 0 && seg.built.mode === 'screen' && seg.built.visible && seg.built.focus && !seg.built.attr, JSON.stringify(seg.built));
-  check('écran libre : posé dans une zone sans texte, largeur adaptée à la place', seg.start.free && seg.start.overlap === 0 && seg.start.fr.w >= 0.15 && seg.start.fr.w <= 0.45, JSON.stringify(seg.start.fr) + ' overlap=' + seg.start.overlap);
-  check('fermer : les mêmes cailloux défont l’écran et refont Pli à sa place, jambes comprises', seg.close.layers === 1 && seg.close.n === seg.start.n && seg.close.dir === 'out' && seg.close.hidden && seg.close.body < 0.05 && seg.rebuilt.layers === 0 && seg.rebuilt.body === '1' && seg.rebuilt.legs === '1' && !seg.rebuilt.attr && seg.rebuilt.ghosts === 0, JSON.stringify({ close: seg.close, rebuilt: seg.rebuilt }));
-  check('fermer en route : demi-tour depuis le point atteint (≈ 2 s, pas 5 s)', seg.flip.back > 1200 && seg.flip.back < 3600 && seg.flip.hidden && seg.flip.body === '1' && seg.flip.legs === '1', JSON.stringify(seg.flip));
+  check('le panneau construit : interface visible, focus dedans, canevas retiré ; Pli appareil entier, à sa taille, à côté, sans cacher de texte', seg.built.layers === 0 && seg.built.mode === 'screen' && seg.built.visible && seg.built.focus && !seg.built.attr && seg.built.digital && seg.built.body === '1' && seg.built.legs === '1' && seg.built.pliW === 68 && seg.built.gap >= 0 && seg.built.gap <= 60 && seg.built.pliOverlap === 0, JSON.stringify(seg.built));
+  check('panneau libre : posé dans une zone sans texte, largeur adaptée à la place (≤ 30 %)', seg.start.free && seg.start.overlap === 0 && seg.start.fr.w >= 0.15 && seg.start.fr.w <= 0.305, JSON.stringify(seg.start.fr) + ' overlap=' + seg.start.overlap);
+  check('fermer : les mêmes cailloux défont le panneau, Pli reste visible puis redevient papier à sa place, jambes comprises', seg.close.layers === 1 && seg.close.n === seg.start.n && seg.close.dir === 'out' && seg.close.hidden && seg.close.body > 0.95 && seg.close.digital && seg.rebuilt.layers === 0 && seg.rebuilt.body === '1' && seg.rebuilt.legs === '1' && !seg.rebuilt.digital && !seg.rebuilt.attr && seg.rebuilt.ghosts === 0, JSON.stringify({ close: seg.close, rebuilt: seg.rebuilt }));
+  check('fermer en route : demi-tour depuis le point atteint, plus vite qu’à l’aller (≈ 1,4 s, pas 3,6 s)', seg.flip.back > 800 && seg.flip.back < 2600 && seg.flip.hidden && seg.flip.body === '1' && seg.flip.legs === '1', JSON.stringify(seg.flip));
   check('demandes répétées : une seule transformation à la fois, tout est rangé', seg.repeat.maxLayers <= 1 && seg.repeat.layers === 0 && seg.repeat.hidden && seg.repeat.body === '1' && !seg.repeat.assembling, JSON.stringify(seg.repeat));
+  check('après l’écran, rouvrir Pli montre sa feuille (l’extinction de l’écran ne reste pas accrochée à la bulle)', !seg.reopen.hidden && seg.reopen.clip === 'none' && seg.reopen.h > 40 && seg.reopen.hit, JSON.stringify(seg.reopen));
   await r.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]); await wait(100);
   const calmShards = await r.evaluate(() => { pli.open(); pli.showVideo('media/linux-3-etapes.webm', { title: 'R', autoplay: false }); const n = document.querySelectorAll('.pli-morph').length, vis = getComputedStyle(document.querySelector('.pli-bubble')).opacity; pli.closeVideo(); return { n, vis }; });
   check('mouvement réduit : l’écran est là tout de suite, sans particules', calmShards.n === 0 && calmShards.vis === '1', JSON.stringify(calmShards));
@@ -397,11 +429,13 @@ function check(name, ok, info) { console.log((ok ? '✓ ' : '✗ ') + name + (ok
     const c = document.querySelector('.pli-morph'), b = c.getBoundingClientRect();
     const n = +c.dataset.n, inView = b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5;
     await W(5300);
-    const t = document.querySelector('.pli-sheet').getBoundingClientRect();
-    pli.closeVideo(); await W(5800);
-    return { n, inView, fits: t.left >= 0 && t.right <= innerWidth, w: Math.round(t.width), clean: !document.querySelector('.pli-morph'), hscroll: document.documentElement.scrollWidth > innerWidth };
+    const t = document.querySelector('.pli-sheet').getBoundingClientRect(), bub = document.querySelector('.pli-bubble'), x = bub.querySelector('.pli-x').getBoundingClientRect();
+    const modal = bub.getAttribute('data-free'), closeOk = x.width >= 40 && x.height >= 40 && x.left >= 0 && x.top >= 0 && x.right <= innerWidth && x.bottom <= innerHeight;
+    const inside = t.left >= 0 && t.top >= 0 && t.right <= innerWidth && t.bottom <= innerHeight;
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await W(5800);   // Échap ferme la fenêtre
+    return { n, inView, modal, closeOk, inside, w: Math.round(t.width), closed: bub.hidden, paper: !document.querySelector('.pli-root').hasAttribute('data-digital'), clean: !document.querySelector('.pli-morph'), hscroll: document.documentElement.scrollWidth > innerWidth };
   });
-  check('mobile : environ 1 500 grains (storyboard), toutes dans l’écran, toutes dans l’écran ; la tablette tient dans la largeur', phone.n >= 1400 && phone.n < 2000 && phone.inView && phone.fits && phone.clean && !phone.hscroll, JSON.stringify(phone));
+  check('mobile : environ 900 grains (plus ceux de Pli), tous dans l’écran ; sans place libre, fenêtre modale dans l’écran, croix ≥ 40 px, Échap la ferme et Pli redevient papier', phone.n >= 800 && phone.n < 1300 && phone.inView && phone.modal === 'modal' && phone.closeOk && phone.inside && phone.closed && phone.paper && phone.clean && !phone.hscroll, JSON.stringify(phone));
   await r.setViewport({ width: 1200, height: 800 });
 
   // Thème sombre « papier à la lampe »

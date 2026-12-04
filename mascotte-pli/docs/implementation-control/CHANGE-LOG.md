@@ -64,3 +64,11 @@
 
 - Les tests de la répétition React (`tests/repetition.e2e.js`) : non modifiés, passent.
 - L'API publique : aucun changement de signature, seul `registerContent` accepte un troisième argument optionnel.
+
+## v0.12.0 : T-10, identité papier / numérique et option A (3 décembre)
+
+- `pli.js` : nouveau dessin papier (papier blanc, encre, bandes pliées, mains en moufles `.pli-palm`, chapeau réduit) et matière numérique (`data-digital`, dégradé `pli-grad-d`, yeux et glyphes cyan lumineux) ; menu papier écrit à la main.
+- Option A : Pli se refait sur place en appareil (`setDigital`, `bodyAt`, `SWAP = 0.2`) ; panneau séparé (`freeRect` au sol, ≤ 30 %, `placeFree`, `pinFree`) ; repli modal (`modalRect`, `data-free="modal"`) ; `approach()` choisit le côté sans texte puis le plus dégagé (`headroom`) puis le plus proche.
+- Correction : `teardownScreen()` retire `pli-assembling` (fermeture pendant la marche d'approche).
+- Tests : `tests/e2e.js` mis à jour pour l'option A (76 vérifications, dont 3 nouvelles sur les matières et les mains ; téléphone : fenêtre modale, croix, Échap).
+- Version 0.12.0 (`pli.js`, `package.json`) ; `pli-demo-autonome.html` régénéré ; planches `docs/pli-etats.png` et `docs/pli-etats-numerique.png`.

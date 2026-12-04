@@ -56,3 +56,14 @@ Limite : ces captures ont été lues à l'œil, sans référence d'origine. Aucu
 - Capture mobile de la version actuelle : l'ancienne capture 360 px ne correspond plus au code, elle a été retirée. Le test automatique mobile passe.
 - Pieds isolés à un instant donné : aucune capture ciblée.
 - Images de référence : aucune reçue (`references/` est vide).
+
+## v0.12.0 (T-10, option A) : 3 décembre
+
+| Vérification | Résultat |
+| --- | --- |
+| `npm test` (76 vérifications, `?morph=900` + partie « Signature » à 5,2 s) | 76 / 76 |
+| `npm run test:repetition` (application React, serveur Vite) | 16 / 16 |
+| Horloge virtuelle, vraie durée 5,2 s, 5 tailles en parallèle (1200, 1366, 1920, 390, 360) | aller ≈ 5,2 s, retour ≈ 5,1 s ; panneau 30 % / 26,9 % / 29,2 % ; 0 px² de texte caché par le panneau et par Pli sur ordinateur ; téléphone : modale dans l'écran, croix 44 px, Échap ferme, retour au papier ; aucune erreur JS |
+| Planches des états papier et numérique (8 postures chacune) | aucun membre manquant ni déformé |
+
+Limites : vérification faite par l'implémenteur ; la QA indépendante (ACCEPTANCE-CHECKLIST) et les tests humains (NVDA, testeurs non développeurs) restent à faire. Sur téléphone, la fenêtre modale recouvre une partie du formulaire tant qu'elle est ouverte (comportement attendu d'une modale ; la page reste utilisable après fermeture).

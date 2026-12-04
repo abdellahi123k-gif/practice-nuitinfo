@@ -219,7 +219,7 @@ L'utilisateur a demandé de répondre aux questions soi-même et d'implémenter 
 
 ---
 
-## T-10 : identité visuelle papier / numérique (ATTENTE VALIDATION)
+## T-10 : identité visuelle papier / numérique (VALIDÉ le 3 décembre : option A, fenêtre modale sur téléphone ; implémenté en v0.12.0)
 
 **Source** : brief « إعادة تصميم شخصية Pili وفق هويتها البصرية المعتمدة », collé le 3 décembre. Maquette : `proposals/T-10-identite-visuelle.html` (rendu : `proposals/T-10-identite-visuelle.png`). Captures de l'état actuel : `proposals/t10-actuel-menu.png`, `proposals/t10-actuel-conseil.png`, `docs/pli-etats.png`.
 
