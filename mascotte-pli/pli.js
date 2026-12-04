@@ -80,7 +80,7 @@
   /* Repère (viewBox 0 -12 80 132) : page 16..64 × 22..88, épaules à     */
   /* y = 48, hanches à y = 87,5. Les états sont des postures en CSS.     */
   /* ------------------------------------------------------------------ */
-  var EYES = '<g class="pli-eyes pli-eyes-open"><ellipse cx="32" cy="47" rx="4.3" ry="5.7"/><ellipse cx="48" cy="47" rx="4.3" ry="5.7"/><circle class="pli-catch" cx="33.5" cy="44.6" r="1.35"/><circle class="pli-catch" cx="49.5" cy="44.6" r="1.35"/></g>' +
+  var EYES = '<g class="pli-eyes pli-eyes-open"><g class="pli-eye pli-eye-l"><ellipse cx="32" cy="47" rx="4.3" ry="5.7"/><circle class="pli-catch" cx="33.5" cy="44.6" r="1.35"/></g><g class="pli-eye pli-eye-r"><ellipse cx="48" cy="47" rx="4.3" ry="5.7"/><circle class="pli-catch" cx="49.5" cy="44.6" r="1.35"/></g></g>' +
     '<g class="pli-eyes pli-eyes-happy"><path d="M27.5 49 q4.5 -7 9 0"/><path d="M43.5 49 q4.5 -7 9 0"/></g>' +
     '<g class="pli-eyes pli-eyes-concern"><ellipse cx="32" cy="48.5" rx="3.7" ry="4.5"/><ellipse cx="48" cy="48.5" rx="3.7" ry="4.5"/><circle class="pli-catch" cx="33.2" cy="46.6" r="1.1"/><circle class="pli-catch" cx="49.2" cy="46.6" r="1.1"/><path class="pli-brow" d="M26 41 l8.5 -2.8"/><path class="pli-brow" d="M54 41 l-8.5 -2.8"/></g>' +
     '<g class="pli-eyes pli-eyes-closed"><path d="M28 49.5 q4 2.6 8 0"/><path d="M44 49.5 q4 2.6 8 0"/></g>';
@@ -99,6 +99,9 @@
     '<path class="pli-palm-o" d="M-3 0 C-3.3 2.4 -4.4 4 -4.4 6.5 C-4.4 9.4 -2.3 11 0 11 C2.3 11 4.4 9.4 4.4 6.5 C4.4 4 3.3 2.4 3 0"/><path class="pli-wrist" d="M-2.5 1.8 H2.5"/>';
   // pied : un chausson de papier tourné vers l'extérieur
   var FOOT_A = 'M22.5 113.6 C22.5 110 25.5 108.2 29.5 108 L35.5 107.6 C37.6 107.6 38.4 109.6 38.4 113.6 Z', FOOT_B = 'M57.5 113.6 C57.5 110 54.5 108.2 50.5 108 L44.5 107.6 C42.4 107.6 41.6 109.6 41.6 113.6 Z';
+
+  // Veille : Pli se roule en deux yeux ronds qui dépassent du bord bas de l'écran (décoratif ; le bouton garde son nom)
+  var SLEEP_EYES = '<span class="pli-sleep-eyes" aria-hidden="true"><span class="pli-sleep-eye"><i></i></span><span class="pli-sleep-eye"><i></i></span></span>';
 
   var SVG = [
     '<svg class="pli-svg" viewBox="0 -12 80 132" aria-hidden="true" focusable="false">',
@@ -390,8 +393,38 @@
     /* animations ponctuelles : courtes, jamais en boucle infinie */
     '.pli-root.pli-motion .pli-launcher.pli-blink .pli-eyes-open{animation:pli-blink .18s ease-in-out}',
     '@keyframes pli-blink{50%{transform:scaleY(.1)}}',
-    '.pli-root.pli-motion[data-state="happy"] .pli-figure{animation:pli-hop .5s ease-out 1}',
-    '@keyframes pli-hop{40%{transform:translateY(-9px)}}',
+    /* Vague des yeux : l'œil gauche saute, puis le droit (0,12 s après) ; 0,55 s en tout, jamais en boucle (voir scheduleWave) */
+    '.pli-eye{transform-box:fill-box;transform-origin:50% 100%}',
+    '.pli-root.pli-motion[data-state="idle"]:not([data-walk]):not([data-digital]) .pli-launcher.pli-wave .pli-eye{animation:pli-eyewave .43s ease-in-out}',
+    '.pli-root.pli-motion[data-state="idle"]:not([data-walk]):not([data-digital]) .pli-launcher.pli-wave .pli-eye-r{animation-delay:.12s}',
+    '@keyframes pli-eyewave{0%,100%{transform:none}35%{transform:translateY(-3.2px) scale(.94,1.06)}65%{transform:translateY(.4px) scale(1.06,.94)}}',
+    '.pli-root.pli-motion[data-state="happy"] .pli-figure{animation:pli-joy .5s ease-out 1}',
+    '@keyframes pli-joy{40%{transform:translateY(-9px)}}',
+    /* veille : deux yeux ronds au bord bas, dans son coin (data-nap posé par le JS, une fois Pli arrivé au bord).
+       in = entrée (le pli se rabat, les yeux sortent à 0,6 s puis sautent une fois) ; rest = repos ; hop = petit saut de présence ; out = réveil.
+       Aucune boucle : chaque animation joue une fois et dure moins d'une seconde. */
+    '.pli-sleep-eyes{display:none}',
+    '.pli-root[data-nap] .pli-carrier{transform:none;transition:none;left:auto;right:0;width:52px}.pli-root[data-nap][data-home="left"] .pli-carrier{left:0;right:auto}',
+    '.pli-root[data-nap] .pli-launcher{width:52px;height:44px;zoom:1;transform:none}',
+    '.pli-root[data-nap] .pli-svg{inset:auto 0 0 auto;width:68px;height:112px;pointer-events:none;opacity:0;transform:scale(1,.06);transform-origin:50% 100%;transition:opacity .3s ease .2s,transform .45s ease-in}',
+    '.pli-root[data-nap][data-home="left"] .pli-svg{inset:auto auto 0 0}.pli-root[data-nap][data-face="left"] .pli-svg{transform:scale(-1,.06)}',
+    '.pli-root[data-nap] .pli-sleep-eyes{display:flex;gap:6px;position:absolute;left:50%;bottom:0;width:42px;height:18px;margin-left:-21px;pointer-events:none;transform:translateY(calc(-1 * var(--pli-nap-lift, 6px)));transition:transform .15s ease-out}',
+    '.pli-sleep-eye{position:relative;box-sizing:border-box;width:18px;height:18px;flex:none;border-radius:50%;background:var(--pli-back);border:1.5px solid var(--pli-line);transform-origin:50% 100%;box-shadow:0 1px 2px rgba(0,0,0,.12)}',
+    '.pli-sleep-eye i{position:absolute;left:calc(50% - 3.5px);top:calc(50% - 5.5px);width:7px;height:7px;border-radius:50%;background:var(--pli-eye);translate:0 0;transition:translate .15s ease-out}',
+    '.pli-root.pli-motion[data-nap="in"] .pli-sleep-eyes{animation:pli-nap-in .25s ease-out .6s 1 backwards}',
+    '.pli-root.pli-motion[data-nap="in"] .pli-sleep-eye{animation:pli-hop .9s ease-out .85s 1}',
+    '.pli-root.pli-motion[data-nap="hop"] .pli-sleep-eye,.pli-root.pli-motion[data-nap="out"] .pli-sleep-eye{animation:pli-hop-small .5s ease-out 1}',
+    '.pli-root.pli-motion[data-nap="in"] .pli-sleep-eye+.pli-sleep-eye{animation-delay:.93s}.pli-root.pli-motion[data-nap="hop"] .pli-sleep-eye+.pli-sleep-eye{animation-delay:150ms}',
+    '.pli-root.pli-motion[data-nap="out"] .pli-sleep-eyes{animation:pli-nap-down .2s ease-in .5s 1 forwards}',
+    /* survol et focus clavier : « je suis là si vous voulez » (les yeux montent, les pupilles regardent la page) */
+    '.pli-root.pli-motion[data-nap]:not([data-nap="out"]) .pli-launcher:is(:hover,:focus-visible) .pli-sleep-eyes{transform:translateY(calc(-1 * var(--pli-nap-lift, 6px) - 6px))}',
+    '.pli-root.pli-motion[data-nap] .pli-launcher:is(:hover,:focus-visible) .pli-sleep-eye i{translate:-1px -1.5px}.pli-root.pli-motion[data-nap][data-home="left"] .pli-launcher:is(:hover,:focus-visible) .pli-sleep-eye i{translate:1px -1.5px}',
+    '.pli-root.pli-motion[data-nap] .pli-sleep-eyes.pli-blink i{animation:pli-blink .18s ease-in-out 1}',
+    '.pli-root:not(.pli-motion) .pli-sleep-eyes,.pli-root:not(.pli-motion) .pli-sleep-eye i{transition:none}',
+    '@keyframes pli-hop{0%{transform:none}30%{transform:translateY(-12px)}50%{transform:scale(1.08,.9)}70%{transform:translateY(-5px)}85%{transform:scale(1.04,.95)}100%{transform:none}}',
+    '@keyframes pli-hop-small{0%,100%{transform:none}40%{transform:translateY(-6px)}75%{transform:scale(1.04,.95)}}',
+    '@keyframes pli-nap-in{from{transform:translateY(100%)}to{transform:translateY(calc(-1 * var(--pli-nap-lift, 6px)))}}',
+    '@keyframes pli-nap-down{from{transform:translateY(calc(-1 * var(--pli-nap-lift, 6px)))}to{transform:translateY(105%)}}',
     '.pli-root.pli-motion[data-state="notice"] .pli-body{animation:pli-flip .45s ease-out 1}',
     '@keyframes pli-flip{40%{transform:scale(1.05)}}',
     '.pli-root.pli-motion[data-state="concern"] .pli-body{animation:pli-shake .3s ease-in-out 1}',
@@ -694,6 +727,7 @@
       idleDelay: 25000,             // ms d'inactivité sur un champ vide avant l'événement 'user:idle'
       shortcut: true,
       blink: true,
+      eyeWave: true,                // au repos, les yeux sautent en vague toutes les 2 s, 3 fois au plus, puis attendent une action
       container: document.body,
       trackRoutes: false,           // SPA : émet 'route:change' (history.pushState, popstate, hashchange)
       routeContext: null,           // facultatif : function (url) -> nom de contexte, appelé à chaque changement de route
@@ -704,6 +738,9 @@
       debug: false,                 // 'fps' : mesure de la transformation (compteur en coin, window.__pliPerf) ; aussi ?debug=fps dans l'adresse
       morphMs: 3600,                // ms : durée de la transformation papier → écran (cailloux de lumière) ; le retour prend 70 % de ce temps
       avoidText: false,             // au repos, Pli se poste au sol là où il ne cache aucun texte (pages qui changent sous lui)
+      sleepHopEvery: [2000, 2000],      // ms : en veille, les deux yeux sautent en vague à cet intervalle (décision de l'équipe, 4 décembre : toutes les 2 s)
+      sleepHopMax: 0,                   // nombre de sauts au plus par session ; 0 = sans limite (avant le 4 décembre : 4)
+      sleepBlinkEvery: [15000, 30000],  // ms : en veille, un clignement de temps en temps
       onEvent: null                 // journal (démo, analytics)
     }, options || {});
 
@@ -724,13 +761,15 @@
 
     var state = 'idle', ctx = { context: null, data: {}, lang: o.lang, pli: null }, queue = [], current = null;
     var lastKey = 0, speakTimer = null, idleTimer = null, blinkTimer = null, listeners = [];
+    var nap = { on: false, leaving: false, timers: [], hop: 0, blink: 0, sync: 0 }, lastAct = 0;   // veille « deux yeux » ; lastAct : dernier défilement, frappe ou clic
     var reduced = global.matchMedia ? global.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
     /* --- DOM --- */
     var id = 'pli-' + (++uid);
     var live = h('div', { class: 'pli-sr', 'aria-live': 'polite', 'aria-atomic': 'true' });
     var bubble = h('section', { class: 'pli-bubble', id: id + '-bubble', role: 'region', 'aria-label': o.name, hidden: true });
-    var launcher = h('button', { class: 'pli-launcher', type: 'button', 'aria-expanded': 'false', 'aria-controls': id + '-bubble', 'aria-keyshortcuts': o.shortcut ? 'Alt+Shift+B' : null, html: SVG });
+    var launcher = h('button', { class: 'pli-launcher', type: 'button', 'aria-expanded': 'false', 'aria-controls': id + '-bubble', 'aria-keyshortcuts': o.shortcut ? 'Alt+Shift+B' : null, html: SVG + SLEEP_EYES });
+    var napEyes = launcher.querySelector('.pli-sleep-eyes');
     var root = h('div', { class: 'pli-root', 'data-state': 'idle', 'data-pos': o.position, 'data-pending': '0', 'data-theme': o.theme, lang: o.lang, dir: o.lang === 'ar' ? 'rtl' : null }, [h('div', { class: 'pli-carrier' }, [bubble, launcher]), live]);
     // dans la racine : la marque hérite des couleurs, du thème et du contraste (position fixe, donc libre de se placer)
     var mark = h('div', { class: 'pli-mark', 'aria-hidden': 'true', hidden: true, html: MARK_SVG });
@@ -762,6 +801,8 @@
       // relance l'animation CSS ponctuelle
       root.removeAttribute('data-state'); void root.offsetWidth; root.setAttribute('data-state', s);
       updateLabel();
+      napSyncSoon();
+      if (s === 'idle') scheduleWave(); else { clearTimeout(waveTimer); waveTimer = null; launcher.classList.remove('pli-wave'); }
       log('state', s);
     }
     function updateLabel() {
@@ -769,7 +810,7 @@
       if (state === 'sleep') label += ', ' + T('asleep');
       else if (n) label += '. ' + T('pending', n);
       launcher.setAttribute('aria-label', label);
-      launcher.title = label + ' · ' + T('shortcut');
+      launcher.title = label + ' · ' + (state === 'sleep' ? T('sleeping') : T('shortcut'));
       root.setAttribute('data-pending', String(n));
       root.setAttribute('data-freq', L.freq);
     }
@@ -813,6 +854,7 @@
       if (dist < 3 || !motionOK()) {                     // mouvement réduit : il se place sans marcher
         setX(x, 0); root.removeAttribute('data-walk'); faceCenter(); updateGaze();
         if (done) done();
+        napSyncSoon();
         return;
       }
       var ms = Math.round(Math.min(900, Math.max(260, dist / 0.9)));   // moins d'une seconde, toujours
@@ -825,6 +867,7 @@
         root.removeAttribute('data-walk'); faceCenter(); updateGaze(); placeMark();
         if (!bubble.hidden && motionOK()) { bubble.style.animation = 'none'; void bubble.offsetWidth; bubble.style.animation = ''; }
         if (done) done();
+        napSyncSoon();
       }, ms + 30);
     }
     // Se placer sous le champ concerné, en faisant le moins de pas possible.
@@ -838,7 +881,7 @@
     function walkHome(delay) {
       clearTimeout(homeTimer);
       homeTimer = setTimeout(function () {
-        if (bubbleOpen() || glanceTip || drag) return;
+        if (bubbleOpen() || glanceTip || drag || nap.on) return;   // en veille, les yeux restent dans leur coin
         walkTo(restX(), isMuted() ? function () { setState('sleep'); } : null);
       }, delay || 0);
     }
@@ -912,7 +955,7 @@
     }
     var spot = null, spotTimer = 0;
     function relocate() {
-      if (bubbleOpen() || screen || drag || glanceTip || shatterRun || root.hasAttribute('data-walk')) return false;
+      if (bubbleOpen() || screen || drag || glanceTip || shatterRun || nap.on || root.hasAttribute('data-walk')) return false;
       var was = placeMode(), x = restX();
       if (posX != null && Math.abs(x - posX) < 3 && was === spot.mode) return false;
       log('spot', spot);
@@ -1615,8 +1658,11 @@
       var car = bubble.offsetParent, f = sc && sc.box;
       if (!car || !f) return;
       var pr = car.getBoundingClientRect();
+      // La place cible du porteur (--pli-x), pas sa place affichée : appelé à la fin d'une marche, la transition
+      // du porteur peut ne pas être finie, et le panneau serait emporté par la fin de la course.
+      var x0 = posX == null || root.hasAttribute('data-nap') ? pr.left : root.getBoundingClientRect().left + Math.round(posX);
       bubble.style.transition = 'none'; bubble.style.bottom = 'auto';
-      bubble.style.left = Math.round(f.left - pr.left) + 'px'; bubble.style.top = Math.round(f.top - pr.top) + 'px';
+      bubble.style.left = Math.round(f.left - x0) + 'px'; bubble.style.top = Math.round(f.top - pr.top) + 'px';
       void bubble.offsetWidth; bubble.style.transition = '';
     }
     function clearFree() {
@@ -1635,7 +1681,7 @@
       var f = sc.box, w = charW();
       if (!f || f.modal || posX == null) { faceCenter(); go(); return; }
       var lr = launcher.getBoundingClientRect(), dx = lr.left - posX, obst = obstacles();
-      var cand = [f.left - w - 14, f.left + f.width + 14].filter(function (x) { return x >= 4 && x <= vw() - w - 4; }).map(function (x) {
+      var cand = [f.left - 14 - lr.width - dx, f.left + f.width + 14 - dx].filter(function (x) { return x >= 4 && x <= vw() - w - 4; }).map(function (x) {
         var T = lr.top - 34;
         return { x: x, a: coveredArea(obst, x + dx - 6, T, lr.width + 12, lr.height + 34), g: headroom(obst, x + dx, lr.width, T), d: Math.abs(x - posX) };
       });
@@ -1891,7 +1937,7 @@
     function renderBubble(parts, opts) {
       opts = opts || {};
       var wasOpen = bubbleOpen();
-      if (!wasOpen) { if (shatterRun) cancelShatter(); tablet = !!opts.tablet; unpeek(); clearCrt(); }   // une nouvelle ouverture choisit sa forme
+      if (!wasOpen) { if (shatterRun) cancelShatter(); tablet = !!opts.tablet; napEnd(); unpeek(); clearCrt(); }   // une nouvelle ouverture choisit sa forme
       clearTimeout(writeTimer);
       clearMorph(); if (screen) teardownScreen();
       clearFree();
@@ -2181,22 +2227,26 @@
         var focusHome = hadFocus || bubble.contains(document.activeElement);
         bubble.hidden = true; bubble.innerHTML = ''; bubble.removeAttribute('data-mode'); launcher.setAttribute('aria-expanded', 'false');
         if (focusHome) launcher.focus({ preventScroll: true });   // pas de vol de focus si mute() vient du code
+        if (!isMuted()) return;                                   // réveillé entre-temps (unmute avant la fin du message)
         setState('sleep');
         // il va s'adosser au bord de l'écran (posture neutre tant qu'il marche), une fois reconstruit
         if (rebuild) setTimeout(function () { if (isMuted() && !bubbleOpen()) walkTo(edgeX()); }, rebuild + 60); else walkTo(edgeX());
       }, 900);
       log('mute', how);
     }
-    function unmute() {
+    function unmute(then) {
       L.mutedUntil = null; S.muted = false; persist();
       queue = queue.filter(function (q) { return !isStale(q); });
       state = 'sleep'; setState(queue.length ? 'notice' : 'idle');
-      walkTo(homeX());
-      if (queue.length) {
-        renderBubble([h('p', { class: 'pli-text', text: T('missed', queue.length) }), h('div', { class: 'pli-actions' }, [
-          h('button', { class: 'pli-btn pli-btn-primary', type: 'button', text: T('show'), onclick: function () { showTip(queue.shift(), true); updateLabel(); } })
-        ])], { focus: true });
-      }
+      napLeave(function () {   // les yeux sautent une fois et redescendent (0,7 s) ; le pli corné revient
+        walkTo(homeX());
+        if (queue.length && !bubbleOpen()) {
+          renderBubble([h('p', { class: 'pli-text', text: T('missed', queue.length) }), h('div', { class: 'pli-actions' }, [
+            h('button', { class: 'pli-btn pli-btn-primary', type: 'button', text: T('show'), onclick: function () { showTip(queue.shift(), true); updateLabel(); } })
+          ])], { focus: true });
+        }
+        if (typeof then === 'function') then();
+      });
       log('unmute');
     }
     function setFrequency(f) { if (!FREQ[f] || f === 'retro') return; L.freq = f; persist(); updateLabel(); log('freq', f); }
@@ -2211,7 +2261,8 @@
     function forget() { store.clear(); L = store.local; S = store.session; L.freq = 'normal'; L.rules = {}; L.stats = {}; S.shown = {}; S.spoken = 0; persist(); queue = []; syncMotion(); updateLabel(); setState('idle'); log('forget'); }
 
     function userOpen() {
-      if (isMuted()) { unmute(); if (!bubbleOpen()) showHelp(); return; }
+      if (isMuted()) { unmute(function () { if (!bubbleOpen()) showHelp(); }); return; }
+      if (nap.leaving) return;   // déjà en train de se réveiller
       showHelp();
     }
     launcher.addEventListener('focus', function () { if (launcher.matches(':focus-visible')) unpeek(); });   // au clavier, il sort du bord pour être vu
@@ -2281,7 +2332,111 @@
         scheduleBlink();
       }, 7000 + Math.random() * 7000);
     }
+    /* --- Vague des yeux (demande de l'équipe, 4 décembre) : présence légère, dans les limites de la règle 10 ---
+       Au repos seulement, 2 s après l'arrivée au repos ou après la dernière action (défilement, frappe, clic),
+       puis toutes les 2 s, 3 fois au plus ; ensuite plus rien jusqu'à la prochaine action. Jamais en marche,
+       bulle ouverte, en appareil numérique, en mouvement réduit ou avec « Animations : non ». */
+    var waveTimer = null, waveLeft = 0;
+    function waveOK() {
+      return o.eyeWave && motionOK() && state === 'idle' && !bubbleOpen() && !document.hidden &&
+        !root.hasAttribute('data-walk') && !root.hasAttribute('data-digital') && !shatterRun && !drag;
+    }
+    function scheduleWave() {
+      clearTimeout(waveTimer); waveTimer = null;
+      if (!o.eyeWave) return;
+      waveLeft = 3;
+      waveTimer = setTimeout(waveTick, 2000);
+    }
+    function waveTick() {
+      waveTimer = null;
+      if (!waveOK()) return;   // l'état a changé : la prochaine arrivée au repos relancera la vague
+      launcher.classList.remove('pli-wave'); void launcher.offsetWidth; launcher.classList.add('pli-wave');
+      if (--waveLeft > 0) waveTimer = setTimeout(waveTick, 2000);
+    }
     if (reduced.addEventListener) reduced.addEventListener('change', syncMotion);
+
+    /* --- Veille « deux yeux » : présence sans parole ---
+       Pas de bulle, pas d'annonce, pas de focus déplacé. Un saut à l'endormissement, puis un petit saut en vague toutes les 2 s (sleepHopEvery ; sleepHopMax pour un budget),
+       jamais pendant (ni dans les 3 s après) un défilement, une frappe ou un clic, ni pendant une glissade du musée.
+       Aucune boucle requestAnimationFrame : de simples minuteries, toutes annulées au réveil et dans destroy(). */
+    function napTimeout(fn, ms) {
+      var t = setTimeout(function () { nap.timers = nap.timers.filter(function (x) { return x !== t; }); fn(); }, ms);
+      nap.timers.push(t); return t;
+    }
+    function napClear() { nap.timers.forEach(clearTimeout); nap.timers = []; nap.hop = nap.blink = 0; }
+    function napTimerCount() { return nap.timers.length + (nap.sync ? 1 : 0); }
+    function napWanted() { return state === 'sleep' && !root.hasAttribute('data-walk') && !bubbleOpen() && !shatterRun && !screen && !drag; }
+    function napSyncSoon() { if (!nap.sync) nap.sync = setTimeout(function () { nap.sync = 0; napSync(); }, 0); }
+    function napSync() {
+      if (napWanted()) { if (!nap.on) napEnter(); }
+      else if (nap.on && !nap.leaving && state !== 'sleep') napLeave(function () { walkTo(restX()); });
+    }
+    function napFade(to, done) {   // mouvement réduit : un simple fondu de 150 ms (opacité seulement)
+      if (napEyes.animate) napEyes.animate([{ opacity: to ? 0 : 1 }, { opacity: to ? 1 : 0 }], { duration: 150, easing: 'ease-out', fill: to ? 'none' : 'forwards' });
+      if (done) napTimeout(done, 160);
+    }
+    function napEnter(quiet) {
+      napClear();
+      nap.on = true; nap.leaving = false;
+      root.removeAttribute('data-compact'); root.removeAttribute('data-peek');
+      napEyes.classList.remove('pli-blink');
+      napEyes.getAnimations && napEyes.getAnimations().forEach(function (a) { if (!a.animationName) a.cancel(); });   // un ancien fondu de sortie
+      if (motionOK() && !quiet) {
+        root.setAttribute('data-nap', 'in');
+        napTimeout(function () { if (root.getAttribute('data-nap') === 'in') root.setAttribute('data-nap', 'rest'); }, 1900);   // 0,85 s + 0,9 s + 80 ms
+      } else { root.setAttribute('data-nap', 'rest'); napFade(1); }
+      napPlanHop(); napPlanBlink();
+      log('nap', 'in');
+    }
+    function napRand(r) { r = r || [60000, 120000]; return r[0] + Math.random() * Math.max(0, r[1] - r[0]); }
+    function napCanHop() {
+      return motionOK() && !document.hidden && now() - lastAct >= 3000 && root.getAttribute('data-nap') === 'rest' &&
+        !(global.__musee && global.__musee.gliding) && !launcher.matches(':hover');
+    }
+    function napPlanHop() {
+      if (o.sleepHopMax > 0 && (S.napHops || 0) >= o.sleepHopMax) return;   // budget de la session épuisé (si on en a fixé un) : plus aucun saut, plus aucune minuterie
+      nap.hop = napTimeout(function () {
+        nap.hop = 0;
+        if (!nap.on || nap.leaving) return;
+        if (napCanHop()) {
+          S.napHops = (S.napHops || 0) + 1; persist();
+          root.setAttribute('data-nap', 'hop');
+          napTimeout(function () { if (root.getAttribute('data-nap') === 'hop') root.setAttribute('data-nap', 'rest'); }, 720);   // 0,15 s + 0,5 s
+          log('napHop', S.napHops);
+        }
+        napPlanHop();   // reporté au créneau suivant si le moment ne convenait pas
+      }, napRand(o.sleepHopEvery));
+    }
+    function napPlanBlink() {
+      nap.blink = napTimeout(function () {
+        nap.blink = 0;
+        if (!nap.on || nap.leaving) return;
+        if (motionOK() && !document.hidden) { napEyes.classList.remove('pli-blink'); void napEyes.offsetWidth; napEyes.classList.add('pli-blink'); }
+        napPlanBlink();
+      }, napRand(o.sleepBlinkEvery));
+    }
+    function napLeave(then) {
+      if (!nap.on) { if (then) then(); return; }
+      napClear(); nap.leaving = true;
+      var finish = function () { napEnd(); if (then) then(); };
+      if (motionOK()) { root.setAttribute('data-nap', 'out'); napTimeout(finish, 700); }   // petit saut (0,5 s) puis les yeux redescendent (0,2 s)
+      else napFade(0, finish);
+      log('nap', 'out');
+    }
+    function napEnd() {   // retour immédiat au pli corné, à sa place au bord (sans glisser depuis le coin)
+      if (!nap.on) return;
+      napClear(); nap.on = false; nap.leaving = false;
+      root.style.setProperty('--pli-walk', '0ms');
+      root.removeAttribute('data-nap');
+      napEyes.classList.remove('pli-blink');
+      setX(edgeX(), 0); void root.offsetWidth;
+    }
+    var markAct = function () { lastAct = now(); if (state === 'idle') scheduleWave(); };
+    on(global, 'scroll', markAct, { capture: true, passive: true });
+    on(global, 'wheel', markAct, { capture: true, passive: true });
+    on(global, 'touchmove', markAct, { capture: true, passive: true });
+    on(document, 'keydown', markAct, true);
+    on(document, 'pointerdown', markAct, true);
 
     /* --- Applications à une seule page (SPA) : changement de route sans rechargement --- */
     var restoreHistory = null, lastUrl = global.location ? global.location.href : '';
@@ -2326,7 +2481,7 @@
     on(global, 'scroll', function () { relocateSoon(); }, true);   // la page a bougé sous lui : sa place cache-t-elle du texte ?
     on(global, 'resize', schedulePlace);
     on(global, 'resize', function () {
-      if (drag) return;
+      if (drag || nap.on) return;
       if (bubbleOpen()) setX(clampX(posX), 0);
       else setX(restX(), 0);
       faceCenter(); layoutScreen();
@@ -2337,7 +2492,7 @@
     var drag = null;
     if (o.gestures) {
       launcher.addEventListener('pointerdown', function (e) {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || nap.on) return;   // en veille : un clic réveille, rien ne se glisse
         drag = { x: e.clientX, y: e.clientY, x0: posX, moved: false, mode: null, dy: 0, id: e.pointerId };
       });
       on(document, 'pointermove', function (e) {
@@ -2364,8 +2519,8 @@
           faceCenter(); updateGaze(); log('gesture', 'move');
         } else if (d.dy < -30) {                                // soulevé : Pli s'ouvre
           log('gesture', 'open');
-          if (isMuted()) unmute();
-          if (!bubbleOpen()) showHelp();
+          if (isMuted()) unmute(function () { if (!bubbleOpen()) showHelp(); });
+          else if (!bubbleOpen()) showHelp();
         } else if (d.dy > 6 && !isMuted()) {                    // appuyé vers le bas : Pli se tait 15 minutes
           log('gesture', 'hush');
           mute('15');
@@ -2417,10 +2572,12 @@
       setX(homeSide() === 'left' ? -charW() : vw(), 0);      // première visite : il entre en marchant
       setTimeout(function () { walkTo(restX()); }, 250);
     } else setX(isMuted() ? edgeX() : homeX(), 0);
+    if (isMuted()) { clearTimeout(nap.sync); nap.sync = 0; napEnter(true); }   // rechargement en veille : les yeux sont déjà là, sans saut
     relocateSoon(900);   // la page a fini de se mettre en place
     faceCenter();
     if (motionOK()) setTimeout(function () { launcher.classList.add('pli-blink'); }, 400);
     scheduleBlink();
+    if (state === 'idle') scheduleWave();
     offerBookmark();
     // Présentation unique : sans elle, un coin replié peut passer pour un bug d'affichage ou une publicité.
     if (o.intro && !L.introduced && !isMuted() && L.freq !== 'silent') {
@@ -2483,14 +2640,17 @@
       },
       resetStats: function () { L.stats = {}; persist(); },
       get state() { return state; },
+      // diagnostic de la veille (tests) : yeux affichés, phase, minuteries en cours, petits sauts joués dans la session
+      sleepInfo: function () { return { napping: nap.on, phase: root.getAttribute('data-nap') || '', timers: napTimerCount(), hops: S.napHops || 0 }; },
       get context() { return ctx; },
       destroy: function () {
-        clearTimeout(speakTimer); clearTimeout(idleTimer); clearTimeout(blinkTimer); clearTimeout(glanceTimer); clearTimeout(typingTimer); clearTimeout(walkTimer); clearTimeout(homeTimer); clearTimeout(spotTimer);
+        clearTimeout(speakTimer); clearTimeout(idleTimer); clearTimeout(blinkTimer); clearTimeout(waveTimer); clearTimeout(glanceTimer); clearTimeout(typingTimer); clearTimeout(walkTimer); clearTimeout(homeTimer); clearTimeout(spotTimer);
         if (frame) cancelAnimationFrame(frame);
         if (curiousFrame) cancelAnimationFrame(curiousFrame);
         listeners.forEach(function (l) { l[0].removeEventListener(l[1], l[2], l[3]); });
         if (restoreHistory) restoreHistory();
         clearTimeout(writeTimer); clearMorph(); teardownScreen(); cancelShatter();
+        napClear(); clearTimeout(nap.sync); nap.sync = 0;
         if (reduced.removeEventListener) reduced.removeEventListener('change', syncMotion);
         root.remove();
       }
@@ -2499,5 +2659,5 @@
     return api;
   }
 
-  global.Pli = { registerContent: function (type, fn, opts) { CONTENT[type] = fn; if (opts && opts.digital) DIGITAL[type] = true; else delete DIGITAL[type]; }, create: create, i18n: I18N, svg: SVG, css: CSS, version: '0.13.0' };
+  global.Pli = { registerContent: function (type, fn, opts) { CONTENT[type] = fn; if (opts && opts.digital) DIGITAL[type] = true; else delete DIGITAL[type]; }, create: create, i18n: I18N, svg: SVG, css: CSS, version: '0.14.0' };
 })(typeof window !== 'undefined' ? window : this);

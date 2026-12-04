@@ -114,6 +114,12 @@ export interface PliOptions {
   idleDelay?: number
   shortcut?: boolean
   blink?: boolean
+  /** Au repos, les yeux sautent en vague toutes les 2 s, 3 fois au plus, puis attendent une action (défaut true). */
+  eyeWave?: boolean
+  /** En veille (« deux yeux »), intervalle des sauts en vague, en ms (défaut [2000, 2000]). */
+  sleepHopEvery?: [number, number]
+  /** Sauts au plus par session en veille ; 0 = sans limite (défaut). */
+  sleepHopMax?: number
   container?: HTMLElement
   trackRoutes?: boolean
   routeContext?: (location: Location) => string | null | undefined

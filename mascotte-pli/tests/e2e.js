@@ -47,7 +47,7 @@ function check(name, ok, info) { console.log((ok ? '✓ ' : '✗ ') + name + (ok
   check('« Chut » : Pli en veille', (await state()) === 'sleep', await state());
   await p.click('#password', { clickCount: 3 }); await p.keyboard.type('abcd'); await p.click('#submit'); await wait(2000);
   check('en veille : aucune bulle même en cas d’erreur', (await bubble()) === '', await bubble());
-  await p.click('.pli-launcher'); await wait(300);
+  await p.click('.pli-launcher'); await wait(1000);   // les yeux sautent et redescendent (0,7 s), puis le pli revient
   check('réveil : annonce le conseil gardé', (await bubble()).includes('veille'), await bubble());
 
   await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]); await wait(100);
@@ -184,15 +184,17 @@ function check(name, ok, info) { console.log((ok ? '✓ ' : '✗ ') + name + (ok
     const out = { parts: ['.pli-hat', '.pli-arm-l', '.pli-arm-r', '.pli-leg-a', '.pli-leg-b'].every((s) => document.querySelector(s)) };
     pli.setState('concern'); await new Promise((r) => setTimeout(r, 450));
     out.concern = t('.pli-arm-l') !== 'none' && t('.pli-arm-r') !== 'none';   // deux mains sur le chapeau
-    pli.mute('session'); await new Promise((r) => setTimeout(r, 1400));
-    out.sleepHat = t('.pli-hat');                                          // chapeau descendu sur les yeux
-    out.sleepSize = document.querySelector('.pli-svg').getBoundingClientRect().width;
-    pli.unmute();
+    pli.mute('session');
+    for (let i = 0; i < 60 && !pli.sleepInfo().napping; i++) await new Promise((r) => setTimeout(r, 50));   // arrivé au bord, il se roule en deux yeux
+    await new Promise((r) => setTimeout(r, 1900));
+    out.sleepEyes = [...document.querySelectorAll('.pli-sleep-eye')].map((e) => Math.round(e.getBoundingClientRect().width));
+    out.sleepFigure = getComputedStyle(document.querySelector('.pli-svg')).opacity;
+    pli.unmute(); await new Promise((r) => setTimeout(r, 800));
     return out;
   });
   check('Pli a un chapeau, deux bras et deux jambes', pose.parts, JSON.stringify(pose));
   check('inquiet : il retient son chapeau à deux mains', pose.concern, JSON.stringify(pose));
-  check('« Chut » : adossé au coin, chapeau sur les yeux, assez grand pour être vu', /matrix/.test(pose.sleepHat) && pose.sleepSize >= 44, JSON.stringify(pose));
+  check('« Chut » : il se roule en deux yeux ronds de 18 px au bord bas (le pli corné caché), assez grands pour être vus', pose.sleepEyes.length === 2 && pose.sleepEyes.every((w) => w >= 18) && pose.sleepFigure === '0', JSON.stringify(pose));
 
   // T-10 : un même personnage, deux matières (papier : encre sur papier blanc ; numérique : appareil noir aux yeux cyan)
   const mat = await r.evaluate(async () => {
@@ -441,6 +443,164 @@ function check(name, ok, info) { console.log((ok ? '✓ ' : '✗ ') + name + (ok
   // Thème sombre « papier à la lampe »
   const dark = await r.evaluate(() => { pli.destroy(); window.pli = Pli.create({ intro: false, theme: 'dark', bookmark: false }); return getComputedStyle(document.querySelector('.pli-root')).getPropertyValue('--pli-bubble').trim(); });
   check('thème sombre : bulle sombre', dark.toLowerCase() === '#25282f', dark);
+
+  /* --- Veille « deux yeux au bord bas » (v0.14) : présence sans parole --- */
+  {
+    const vctx = await browser.createBrowserContext();
+    const v = await vctx.newPage(); v.on('pageerror', (e) => errors.push(e.message));
+    await v.setViewport({ width: 1200, height: 800 });
+    await v.goto(DEMO); await v.evaluate(() => localStorage.setItem('pli-mascotte', JSON.stringify({ introduced: true }))); await v.goto(DEMO); await wait(1200);
+    // Pli recréé avec des sauts de présence accélérés (option de test) ; journal des animations de veille
+    const fresh = (opts) => v.evaluate((o) => {
+      pli.destroy(); sessionStorage.clear();
+      const opt = Object.assign({ intro: false, bookmark: false, sleepHopEvery: [600, 1200] }, o); Object.keys(opt).forEach((k) => { if (opt[k] === null) delete opt[k]; });   // null = valeur par défaut
+      window.pli = Pli.create(opt);
+      window.__nap = [];
+      document.querySelector('.pli-root').addEventListener('animationstart', (e) => {
+        if (/^pli-(hop|nap|blink)/.test(e.animationName)) window.__nap.push({ n: e.animationName, t: performance.now(), eye: [...document.querySelectorAll('.pli-sleep-eye')].indexOf(e.target), pupil: e.target.tagName === 'I' });
+      });
+    }, opts || {});
+    const geo = () => v.evaluate(() => {
+      const eyes = [...document.querySelectorAll('.pli-sleep-eye')], box = document.querySelector('.pli-sleep-eyes'), l = document.querySelector('.pli-launcher').getBoundingClientRect();
+      const r = eyes.map((e) => e.getBoundingClientRect());
+      return { n: eyes.length, shown: getComputedStyle(box).display !== 'none', svg: getComputedStyle(document.querySelector('.pli-svg')).opacity, state: pli.state,
+        bottom: r.map((x) => Math.round(x.bottom * 10) / 10), vis: r.map((x) => Math.round(100 * (innerHeight - x.top) / x.height) / 100), left: Math.round(Math.min(...r.map((x) => x.left))), right: Math.round(Math.max(...r.map((x) => x.right))),
+        H: innerHeight, W: innerWidth, hit: [Math.round(l.width), Math.round(l.height)], label: document.querySelector('.pli-launcher').getAttribute('aria-label'), info: pli.sleepInfo() };
+    });
+
+    // repos_vague (décision du 4 décembre) : au repos, les yeux sautent en vague toutes les 2 s, 3 fois au plus, puis attendent une action
+    await fresh();
+    const idleWave = await v.evaluate(async () => {
+      const W = (ms) => new Promise((r) => setTimeout(r, ms)), ev = [];
+      document.querySelector('.pli-root').addEventListener('animationstart', (e) => { if (e.animationName === 'pli-eyewave') ev.push({ eye: e.target.classList.contains('pli-eye-l') ? 'l' : 'r', t: performance.now() }); });
+      await W(8500);
+      const first = ev.filter((x) => x.eye === 'l').length, lag = ev.length > 1 ? Math.round(ev.find((x) => x.eye === 'r').t - ev[0].t) : null;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));   // une action relance la vague
+      await W(2400);
+      return { state: pli.state, first, lag, again: ev.filter((x) => x.eye === 'l').length - first, loop: getComputedStyle(document.querySelector('.pli-eye-l')).animationIterationCount };
+    });
+    check('repos_vague : au repos, 3 sauts des yeux en vague (droit ~120 ms après le gauche) puis plus rien ; une action en relance un', idleWave.state === 'idle' && idleWave.first === 3 && idleWave.lag >= 80 && idleWave.lag <= 200 && idleWave.again === 1 && idleWave.loop !== 'infinite', JSON.stringify(idleWave));
+
+    // veille_yeux (critères 1 et 2) et veille_saut_entree (critère 4)
+    await fresh();
+    await v.evaluate(() => pli.mute('session')); await wait(900 + 2300);
+    let g = await geo();
+    check('veille_yeux : « Chut » → en veille, deux yeux ronds visibles, le pli corné masqué', g.state === 'sleep' && g.n === 2 && g.shown && g.svg === '0' && g.info.napping, JSON.stringify(g));
+    check('veille_yeux : juste au-dessus du bord bas (entièrement visibles, 3 à 10 px au-dessus), coin bas-droite en français', g.bottom.every((b) => b <= g.H - 3 && b >= g.H - 10) && g.vis.every((x) => x >= 1) && g.right > g.W - 30 && g.left > g.W - 80, JSON.stringify(g));
+    const entry = await v.evaluate(() => {
+      const hop = __nap.filter((a) => a.n === 'pli-hop'), cs = [...document.querySelectorAll('.pli-sleep-eye')].map((e) => getComputedStyle(e));
+      return { hop: hop.map((a) => a.eye), gap: hop.length === 2 ? Math.round(hop[1].t - hop[0].t) : null, all: __nap.map((a) => a.n), phase: pli.sleepInfo().phase };
+    });
+    const durs = await v.evaluate(() => { document.querySelector('.pli-root').setAttribute('data-nap', 'in'); const cs = [...document.querySelectorAll('.pli-sleep-eye')].map((e) => getComputedStyle(e)); const out = cs.map((c) => [c.animationName, c.animationDuration, c.animationDelay, c.animationIterationCount]); document.querySelector('.pli-root').setAttribute('data-nap', 'rest'); return out; });
+    check('veille_saut_entree : exactement un pli-hop par œil à l’endormissement (900 ms, 1 fois), le second œil 80 ms après le premier', entry.hop.length === 2 && entry.hop[0] !== entry.hop[1] && entry.gap >= 50 && entry.gap <= 140 && durs.every((d) => d[0] === 'pli-hop' && d[1] === '0.9s' && d[3] === '1') && durs[1][2] === '0.93s' && durs[0][2] === '0.85s', JSON.stringify({ entry, durs }));
+
+    // veille_pas_de_boucle (critère 3) : aucune animation infinie, dans aucune phase
+    const loops = await v.evaluate(async () => {
+      const W = (ms) => new Promise((r) => setTimeout(r, ms)), bad = [];
+      const scan = (tag) => { document.querySelectorAll('.pli-root, .pli-root *').forEach((el) => { if (getComputedStyle(el).animationIterationCount.split(',').some((x) => x.trim() === 'infinite')) bad.push(tag + ':' + el.className.baseVal + el.className); });
+        document.getAnimations().forEach((a) => { const t = a.effect && a.effect.target; if (t && t.closest && t.closest('.pli-root') && a.effect.getTiming().iterations === Infinity) bad.push(tag + ':waapi'); }); };
+      const root = document.querySelector('.pli-root');
+      for (const ph of ['in', 'rest', 'hop', 'out']) { root.setAttribute('data-nap', ph); await W(50); scan(ph); }
+      root.setAttribute('data-nap', 'rest');
+      return bad;
+    });
+    check('veille_pas_de_boucle : aucune animation infinie (entrée, repos, saut, réveil)', loops.length === 0, JSON.stringify(loops));
+
+    // veille_silence (critère 8) : pas de bulle, pas d’écriture aria-live, focus inchangé, même si un conseil arrive
+    const silence = await v.evaluate(async () => {
+      const W = (ms) => new Promise((r) => setTimeout(r, ms));
+      const f = document.querySelector('#name'); f.focus({ preventScroll: true });
+      const muts = []; const mo = new MutationObserver((m) => muts.push(...m.map((x) => x.target.nodeName)));
+      document.querySelectorAll('[aria-live]').forEach((el) => mo.observe(el, { childList: true, characterData: true, subtree: true }));
+      pli.addRules([{ id: 'veille-err', on: 'test:veille', level: 'blocker', text: 'Erreur de test' }]);
+      pli.emit('test:veille', {});
+      await W(2600);   // le temps de plusieurs sauts de présence accélérés
+      mo.disconnect();
+      return { muts: muts.length, bubble: !document.querySelector('.pli-bubble').hidden, active: document.activeElement === f, state: pli.state };
+    });
+    check('veille_silence : aucune bulle, aucune mutation des régions aria-live, focus inchangé (même avec une erreur)', silence.muts === 0 && !silence.bubble && silence.active && silence.state === 'sleep', JSON.stringify(silence));
+
+    // veille_sauts_budget (critère 5) : avec un budget (option sleepHopMax), au plus 4 petits sauts par session, aucun pendant un défilement ni dans les 3 s qui suivent
+    await fresh({ sleepHopMax: 4 });
+    await v.evaluate(() => pli.mute('session')); await wait(900 + 400);
+    const budget = await v.evaluate(async () => {
+      const W = (ms) => new Promise((r) => setTimeout(r, ms));
+      const t0 = performance.now();
+      while (performance.now() - t0 < 4500) { window.dispatchEvent(new Event('scroll')); await W(150); }   // le visiteur défile pendant 4,5 s
+      const tStop = performance.now();
+      const until = (f, max) => new Promise((res) => { const s = performance.now(); const k = () => (f() || performance.now() - s > max) ? res() : setTimeout(k, 100); k(); });
+      await until(() => pli.sleepInfo().hops >= 4, 15000);
+      await W(2500);   // plus aucun saut une fois le budget épuisé
+      const small = __nap.filter((a) => a.n === 'pli-hop-small' && a.eye === 0);
+      return { hops: pli.sleepInfo().hops, small: small.length, early: small.filter((a) => a.t < tStop + 2950).length, firstAfter: small.length ? Math.round(small[0].t - tStop) : null,
+        stored: (JSON.parse(sessionStorage.getItem('pli-mascotte') || '{}').napHops), timers: pli.sleepInfo().timers };
+    });
+    check('veille_sauts_budget (sleepHopMax: 4) : 4 petits sauts au plus par session (compteur en sessionStorage), aucun pendant le défilement ni dans les 3 s après', budget.hops === 4 && budget.small === 4 && budget.early === 0 && budget.stored === 4, JSON.stringify(budget));
+    check('veille_sauts_budget : budget épuisé → plus de minuterie de saut (seul le clignement reste planifié)', budget.timers === 1, JSON.stringify(budget));
+
+    // veille_vague (décision du 4 décembre) : par défaut, un saut en vague toutes les 2 s, sans limite (au-delà de l'ancien budget de 4)
+    await fresh({ sleepHopEvery: null });
+    await v.evaluate(() => pli.mute('session'));
+    const wave = await v.evaluate(async () => {
+      await new Promise((r) => setTimeout(r, 900 + 1900 + 11000));
+      const l = __nap.filter((a) => a.n === 'pli-hop-small' && a.eye === 0).map((a) => a.t), r = __nap.filter((a) => a.n === 'pli-hop-small' && a.eye === 1).map((a) => a.t);
+      const gaps = l.slice(1).map((t, i) => Math.round(t - l[i])), lag = r.length ? Math.round(r[0] - l[0]) : null;
+      return { n: l.length, gaps, lag, delay: getComputedStyle(document.querySelectorAll('.pli-sleep-eye')[1]).animationDelay, hops: pli.sleepInfo().hops };
+    });
+    check('veille_vague : sauts toutes les 2 s (± 250 ms), plus de 4 sans s’arrêter, l’œil droit 150 ms après le gauche (vague)', wave.n >= 5 && wave.gaps.every((d) => d >= 1750 && d <= 2250) && wave.lag >= 100 && wave.lag <= 220, JSON.stringify(wave));
+    await v.evaluate(() => pli.unmute()); await wait(900);
+    await fresh({ sleepHopMax: 4 });
+    await v.evaluate(() => pli.mute('session')); await wait(900 + 2300);
+
+    // veille_reveil (critères 7 et 10)
+    g = await geo();
+    check('veille_reveil : zone cliquable ≥ 44 × 44 px, aria-label « …, en veille »', g.hit[0] >= 44 && g.hit[1] >= 44 && /en veille/.test(g.label), JSON.stringify(g));
+    await v.click('.pli-launcher'); await wait(60);
+    const woke = await v.evaluate(() => ({ state: pli.state, phase: pli.sleepInfo().phase }));
+    await wait(1100);
+    g = await geo();
+    check('veille_reveil : clic → idle, les yeux sautent puis disparaissent, le pli revient ; plus aucune minuterie de veille', woke.state !== 'sleep' && woke.phase === 'out' && !g.shown && g.svg === '1' && !g.info.napping && g.info.timers === 0, JSON.stringify({ woke, g }));
+    await v.evaluate(() => { if (!document.querySelector('.pli-bubble').hidden) pli.close(); });
+    await wait(300);
+    const destroyed = await v.evaluate(async () => { pli.mute('session'); await new Promise((r) => setTimeout(r, 2400)); const before = pli.sleepInfo(); pli.destroy(); return { before, after: pli.sleepInfo().timers }; });
+    check('veille_reveil : destroy() pendant la veille → aucune minuterie de veille restante', destroyed.before.napping && destroyed.before.timers > 0 && destroyed.after === 0, JSON.stringify(destroyed));
+
+    // veille_rtl (critère 2) : coin bas-gauche en arabe, et avec position « start »
+    await v.evaluate(() => { window.pli = Pli.create({ intro: false, bookmark: false }); });
+    await fresh({ lang: 'ar' });
+    await v.evaluate(() => pli.mute('session')); await wait(900 + 2300);
+    g = await geo();
+    check('veille_rtl : en arabe, deux yeux au coin bas-gauche, aria-label « في وضع السكون »', g.n === 2 && g.shown && g.left < 30 && g.right < 80 && g.bottom.every((b) => b <= g.H - 3) && /في وضع السكون/.test(g.label), JSON.stringify(g));
+    await v.evaluate(() => pli.unmute()); await wait(900);
+    await fresh({ position: 'start' });
+    await v.evaluate(() => pli.mute('session')); await wait(900 + 2300);
+    g = await geo();
+    check('veille_rtl : position « start » en français → coin bas-gauche', g.shown && g.left < 30, JSON.stringify(g));
+    await v.evaluate(() => pli.unmute()); await wait(900);
+
+    // veille_reduit (critère 6) : prefers-reduced-motion, puis réglage « Animations : désactivées »
+    for (const mode of ['reduce', 'setting']) {
+      if (mode === 'reduce') await v.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+      else { await v.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]); await v.evaluate(() => { const s = JSON.parse(localStorage.getItem('pli-mascotte') || '{}'); s.motion = false; localStorage.setItem('pli-mascotte', JSON.stringify(s)); }); }
+      await fresh({ sleepBlinkEvery: [300, 500] });
+      await v.evaluate(() => pli.mute('session')); await wait(900 + 2500);
+      const before = await v.$eval('.pli-sleep-eyes', (e) => getComputedStyle(e).transform);
+      await v.hover('.pli-launcher'); await wait(250);
+      const red = await v.evaluate(() => ({ hops: __nap.filter((a) => /^pli-hop/.test(a.n)).length, blinks: __nap.filter((a) => a.n === 'pli-blink').length, css: document.getAnimations().filter((a) => a.animationName && /^pli-(hop|nap)/.test(a.animationName)).length,
+        tf: getComputedStyle(document.querySelector('.pli-sleep-eyes')).transform, shown: getComputedStyle(document.querySelector('.pli-sleep-eyes')).display !== 'none', motion: document.querySelector('.pli-root').classList.contains('pli-motion') }));
+      check('veille_reduit (' + (mode === 'reduce' ? 'prefers-reduced-motion' : 'réglage Animations désactivé') + ') : yeux affichés, 0 saut, 0 clignement, survol sans mouvement', red.shown && !red.motion && red.hops === 0 && red.blinks === 0 && red.css === 0 && red.tf === before, JSON.stringify({ before, red }));
+      await v.mouse.move(10, 10);
+      await v.evaluate(() => pli.unmute()); await wait(400);
+    }
+    await v.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+    await v.evaluate(() => { const s = JSON.parse(localStorage.getItem('pli-mascotte') || '{}'); delete s.motion; localStorage.setItem('pli-mascotte', JSON.stringify(s)); });   // animations réactivées
+    await fresh({ sleepBlinkEvery: [400, 600] });
+    await v.evaluate(() => pli.mute('session')); await wait(900 + 3500);
+    const blinks = await v.evaluate(() => __nap.filter((a) => a.n === 'pli-blink' && a.pupil).length);
+    check('veille : les pupilles clignent de temps en temps (intervalle accéléré pour le test)', blinks >= 4, String(blinks));
+    await v.evaluate(() => pli.unmute()); await wait(900);
+    await vctx.close();
+  }
 
   check('aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await browser.close();
